@@ -1,24 +1,59 @@
 import type { Metadata } from "next";
-import { Playfair_Display, Manrope } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-const playfair = Playfair_Display({ subsets: ["latin"], variable: "--font-playfair" });
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
   title: {
-    default: "EduSkillVision Franchise & Certificate Platform",
+    default: "EduSkillVision",
     template: "%s | EduSkillVision",
   },
   description:
-    "EduSkillVision affiliates skill institutes across India and issues digitally verifiable course certificates. ISO 9001:2015 certified, MSME registered.",
+    "Franchise management and verifiable skill certification platform.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+const themeInitScript = `
+  try {
+    const saved = localStorage.getItem("esv-admin-theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    if (saved === "dark" || (!saved && prefersDark)) {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  } catch {}
+`;
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
-    <html lang="en" className={`${playfair.variable} ${manrope.variable}`}>
-      <body>{children}</body>
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="font-sans antialiased bg-white text-slate-900 dark:bg-[#070b14] dark:text-slate-100">
+        {children}
+      </body>
     </html>
   );
 }

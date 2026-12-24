@@ -81,3 +81,39 @@ export async function updatePriceAction(formData: FormData) {
   revalidatePath("/admin/pricing");
   redirect("/admin/pricing?ok=updated");
 }
+
+
+export async function updatePlatformSettingsAction(formData: FormData) {
+  try {
+    const { userId } = await requireRoles("SUPER_ADMIN");
+    const noticeDays = Number(formData.get("noticeDays") ?? 1);
+    const supportEmail = String(formData.get("supportEmail") ?? "").trim();
+    const supportPhone = String(formData.get("supportPhone") ?? "").trim();
+    const maintenanceNotice =
+      String(formData.get("maintenanceNotice") ?? "").trim() || null;
+
+    if (!Number.isInteger(noticeDays) || noticeDays < 1 || noticeDays > 30) {
+      throw new Error("Price notice period must be between 1 and 30 days.");
+    }
+    if (!supportEmail.includes("@")) {
+      throw new Error("Enter a valid support email address.");
+    }
+    if (!/^[6-9]\d{9}$/.test(supportPhone)) {
+      throw new Error("Enter a valid 10-digit support mobile number.");
+    }
+
+    await logAudit(userId, "settings.platform_updated", "Settings", "PLATFORM", {
+      noticeDays,
+      supportEmail,
+      supportPhone,
+      maintenanceNotice,
+    });
+  } catch (e) {
+    if (e instanceof UnauthorizedError) throw e;
+    const msg = e instanceof Error ? e.message : "Failed to save settings.";
+    redirect(`/admin/settings?error=${encodeURIComponent(msg)}`);
+  }
+
+  revalidatePath("/admin/settings");
+  redirect("/admin/settings?ok=settings-saved");
+}

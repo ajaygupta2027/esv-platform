@@ -1,0 +1,355 @@
+import Link from "next/link";
+import {
+  IndianRupee,
+  Award,
+  BookOpen,
+  Building2,
+  ShieldCheck,
+  UserCircle2,
+  CheckCircle2,
+  AlertCircle,
+  ArrowRight,
+  SlidersHorizontal,
+  Lock,
+} from "lucide-react";
+import { getPriceConfig } from "@/modules/settings/service";
+import {
+  updatePriceAction,
+  updatePlatformSettingsAction,
+} from "@/modules/settings/admin.actions";
+import { isStorageConfigured } from "@/lib/infra/storage";
+import { Banner } from "@/components/admin/bits";
+
+type Props = { searchParams: Promise<{ ok?: string; error?: string }> };
+
+export default async function AdminSettingsPage({ searchParams }: Props) {
+  const sp = await searchParams;
+  const priceConfig = await getPriceConfig();
+  const storageOk = isStorageConfigured();
+
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  const input =
+    "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white";
+
+  const integrations = [
+    { name: "PostgreSQL Database", ok: true, note: "Connected via Prisma" },
+    {
+      name: "Cloudflare R2 / S3 Storage",
+      ok: storageOk,
+      note: storageOk ? "Signed & public URLs ready" : "Missing R2 environment keys",
+    },
+    {
+      name: "Resend Transactional Mail",
+      ok: Boolean(process.env.RESEND_API_KEY),
+      note: process.env.RESEND_API_KEY ? "Configured" : "Fallback warning logs active",
+    },
+    {
+      name: "Razorpay Payment Gateway",
+      ok: Boolean(process.env.RAZORPAY_KEY_ID),
+      note: process.env.RAZORPAY_KEY_ID ? "Ready" : "Scheduled for Phase 3",
+    },
+  ];
+
+  const modules = [
+    {
+      title: "Courses Catalog",
+      desc: "Create courses and toggle active availability without breaking snapshots.",
+      href: "/admin/courses",
+      icon: BookOpen,
+    },
+    {
+      title: "Accreditations",
+      desc: "Manage ISO, MSME, and NGO badges shown on certificates.",
+      href: "/admin/accreditations",
+      icon: Award,
+    },
+    {
+      title: "Franchises",
+      desc: "Inspect wallets, suspend centres, or reactivate frozen accounts.",
+      href: "/admin/franchises",
+      icon: Building2,
+    },
+    {
+      title: "Audit Log",
+      desc: "Review immutable actor trails across every admin mutation.",
+      href: "/admin/audit",
+      icon: ShieldCheck,
+    },
+    {
+      title: "Profile & Security",
+      desc: "Update administrator contact details and rotate password.",
+      href: "/admin/profile",
+      icon: UserCircle2,
+    },
+  ];
+
+  return (
+    <div className="space-y-8">
+      <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-[#0b132b] via-[#132043] to-[#1e2f5b] p-6 text-white shadow-sm dark:border-slate-800">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-300">
+          Configuration Hub
+        </p>
+        <h1 className="mt-1 text-2xl font-bold">Platform Settings</h1>
+        <p className="mt-1 text-sm text-slate-300">
+          Manage certificate pricing, notice policies, support defaults, access
+          rules, and integration health from one workspace.
+        </p>
+      </div>
+
+      <Banner ok={sp.ok} error={sp.error} />
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Certificate Pricing */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950">
+                <IndianRupee className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Certificate Pricing
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Current rate:{" "}
+                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                    ₹
+                    {((priceConfig?.valuePaise ?? 0) / 100).toLocaleString(
+                      "en-IN"
+                    )}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/admin/pricing"
+              className="text-xs font-semibold text-indigo-600 hover:underline dark:text-amber-400"
+            >
+              Price history
+            </Link>
+          </div>
+
+          <form action={updatePriceAction} className="mt-5 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  New Rate (INR)
+                </label>
+                <input
+                  name="rupees"
+                  required
+                  placeholder="250"
+                  className={input}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Effective Date
+                </label>
+                <input
+                  name="effectiveFrom"
+                  type="date"
+                  required
+                  min={tomorrow.toISOString().slice(0, 10)}
+                  className={input}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Partner Notice Note
+              </label>
+              <input
+                name="note"
+                placeholder="Revised per-certificate wallet fee"
+                className={input}
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-105"
+            >
+              Update Pricing
+            </button>
+          </form>
+        </section>
+
+        {/* Organization & Operations Defaults */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300">
+              <SlidersHorizontal className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Organization &amp; Policy Defaults
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Changes are recorded in the immutable audit log.
+              </p>
+            </div>
+          </div>
+
+          <form action={updatePlatformSettingsAction} className="mt-5 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Notice Days
+                </label>
+                <input
+                  name="noticeDays"
+                  type="number"
+                  min={1}
+                  max={30}
+                  defaultValue={1}
+                  className={input}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Support Email
+                </label>
+                <input
+                  name="supportEmail"
+                  type="email"
+                  defaultValue="info@eduskillvision.com"
+                  className={input}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Support Mobile
+                </label>
+                <input
+                  name="supportPhone"
+                  maxLength={10}
+                  defaultValue="8463065317"
+                  className={input}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Partner Banner / Maintenance Note
+              </label>
+              <input
+                name="maintenanceNotice"
+                placeholder="Optional announcement for partner portals"
+                className={input}
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-gradient-to-r from-[#0b132b] to-indigo-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
+            >
+              Save Policy Defaults
+            </button>
+          </form>
+        </section>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Integrations Status */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            Infrastructure &amp; Integrations
+          </h2>
+          <ul className="mt-4 space-y-3 text-sm">
+            {integrations.map((item) => (
+              <li
+                key={item.name}
+                className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/60"
+              >
+                <div>
+                  <p className="font-semibold text-slate-900 dark:text-white">
+                    {item.name}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {item.note}
+                  </p>
+                </div>
+                {item.ok ? (
+                  <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                ) : (
+                  <AlertCircle className="h-5 w-5 text-amber-500" />
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* RBAC & Governance */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2.5">
+            <Lock className="h-5 w-5 text-amber-500" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Access Control &amp; Governance
+            </h2>
+          </div>
+          <dl className="mt-4 space-y-3 text-sm">
+            <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+              <dt className="font-semibold text-slate-900 dark:text-white">
+                Super Admin Only
+              </dt>
+              <dd className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                Certificate pricing updates, platform defaults, and suspending or
+                reactivating affiliated centres.
+              </dd>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+              <dt className="font-semibold text-slate-900 dark:text-white">
+                Admin &amp; Super Admin
+              </dt>
+              <dd className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                Franchise application reviews, approvals, course catalog edits,
+                and accreditation updates.
+              </dd>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+              <dt className="font-semibold text-slate-900 dark:text-white">
+                Wallet Freeze Enforcement
+              </dt>
+              <dd className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                Suspending a centre sets status to SUSPENDED and freezes its
+                wallet atomically.
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+
+      {/* Module Shortcuts */}
+      <div>
+        <h2 className="mb-3 text-base font-bold text-slate-900 dark:text-white">
+          Admin Modules
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {modules.map(({ title, desc, href, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:-translate-y-0.5 hover:border-amber-400 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div>
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700 transition group-hover:bg-gradient-to-br group-hover:from-amber-400 group-hover:to-orange-500 group-hover:text-slate-950 dark:bg-slate-800 dark:text-slate-200">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 text-sm font-bold text-slate-900 dark:text-white">
+                  {title}
+                </h3>
+                <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  {desc}
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-amber-400">
+                Open module <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

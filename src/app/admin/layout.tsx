@@ -1,5 +1,5 @@
 import { auth } from "@/modules/auth/auth";
-import { AdminNav } from "@/components/admin/nav";
+import { AdminShell } from "@/components/admin/admin-shell";
 
 export default async function AdminLayout({
   children,
@@ -8,9 +8,12 @@ export default async function AdminLayout({
 }) {
   const session = await auth();
   return (
-    <div className="min-h-dvh bg-paper">
-      <AdminNav name={session?.user?.name} />
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
-    </div>
+    <AdminShell
+      userName={session?.user?.name}
+      userEmail={session?.user?.email}
+      userRole={session?.user?.role}
+    >
+      {children}
+    </AdminShell>
   );
 }

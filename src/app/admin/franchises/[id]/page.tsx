@@ -1,6 +1,7 @@
 // src/app/admin/franchises/[id]/page.tsx
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, Wallet, BarChart3, ShieldAlert } from "lucide-react";
 import { getFranchiseDetail } from "@/modules/franchise/service";
 import { Banner, StatusBadge } from "@/components/admin/bits";
 import { ConfirmForm } from "@/components/admin/confirm-form";
@@ -18,40 +19,47 @@ export default async function FranchiseDetail({ params, searchParams }: Props) {
   if (!fr) notFound();
 
   return (
-    <>
-      <Link href="/admin/franchises" className="text-sm text-navy-700 underline">
-        ← Centres
-      </Link>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-2xl font-bold text-navy-900">
-          {fr.instituteName}
-        </h1>
-        <StatusBadge status={fr.status} />
-        <span className="font-mono text-xs text-navy-700/60">{fr.code}</span>
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-[#0b132b] via-[#132043] to-[#1e2f5b] p-6 text-white shadow-sm dark:border-slate-800">
+        <Link
+          href="/admin/franchises"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-300 hover:underline"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to Centres
+        </Link>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-bold">{fr.instituteName}</h1>
+          <StatusBadge status={fr.status} />
+          <span className="font-mono text-xs text-slate-300">{fr.code}</span>
+        </div>
       </div>
+
       <Banner ok={sp.ok} error={sp.error} />
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <section className="rounded-xl border border-navy-900/10 bg-white p-6 text-sm">
-          <h2 className="font-semibold text-navy-900">Wallet</h2>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2 text-slate-900 dark:text-white">
+            <Wallet className="h-4 w-4 text-amber-500" />
+            <h2 className="text-base font-bold">Wallet</h2>
+          </div>
           {fr.wallet ? (
             <>
-              <p className="mt-2 font-display text-3xl font-bold text-navy-900">
+              <p className="mt-3 font-mono text-3xl font-bold text-slate-900 dark:text-white">
                 ₹{(fr.wallet.balancePaise / 100).toLocaleString("en-IN")}
               </p>
-              <p className="mt-1 text-xs text-navy-700/60">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 {fr.wallet.isFrozen
-                  ? "FROZEN — issuance blocked"
+                  ? "Frozen — certificate issuance blocked"
                   : "Active"}
               </p>
-              <ul className="mt-4 space-y-2 text-xs">
+              <ul className="mt-4 divide-y divide-slate-100 text-xs dark:divide-slate-800">
                 {fr.wallet.transactions.map((t) => (
                   <li
                     key={t.id}
-                    className="flex justify-between border-b border-navy-900/5 pb-1"
+                    className="flex justify-between py-2 text-slate-700 dark:text-slate-300"
                   >
                     <span>
-                      {t.type} {t.refType}
+                      {t.type} · {t.refType}
                     </span>
                     <span className="font-mono">
                       {(t.amountPaise / 100).toFixed(2)}
@@ -59,69 +67,94 @@ export default async function FranchiseDetail({ params, searchParams }: Props) {
                   </li>
                 ))}
                 {fr.wallet.transactions.length === 0 && (
-                  <li className="text-navy-700/60">Abhi koi transaction nahi.</li>
+                  <li className="py-2 text-slate-500 dark:text-slate-400">
+                    No transactions recorded yet.
+                  </li>
                 )}
               </ul>
             </>
           ) : (
-            <p className="mt-2 text-navy-700/60">Wallet nahi mila.</p>
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+              Wallet not initialized.
+            </p>
           )}
         </section>
 
-        <section className="rounded-xl border border-navy-900/10 bg-white p-6 text-sm">
-          <h2 className="font-semibold text-navy-900">Counts</h2>
-          <ul className="mt-3 space-y-1">
-            <li>Students: {fr._count.students}</li>
-            <li>Enrollments: {fr._count.enrollments}</li>
-            <li>Certificates: {fr._count.certificates}</li>
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2 text-slate-900 dark:text-white">
+            <BarChart3 className="h-4 w-4 text-indigo-500" />
+            <h2 className="text-base font-bold">Activity Counts</h2>
+          </div>
+          <ul className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-300">
+            <li className="flex justify-between">
+              <span>Students</span>
+              <span className="font-mono font-semibold">
+                {fr._count.students}
+              </span>
+            </li>
+            <li className="flex justify-between">
+              <span>Enrollments</span>
+              <span className="font-mono font-semibold">
+                {fr._count.enrollments}
+              </span>
+            </li>
+            <li className="flex justify-between">
+              <span>Certificates</span>
+              <span className="font-mono font-semibold">
+                {fr._count.certificates}
+              </span>
+            </li>
           </ul>
-          <p className="mt-4 text-xs text-navy-700/60">
-            Owner: {fr.ownerName} · {fr.ownerPhone}
+          <p className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            Owner: {fr.ownerName} · <span className="font-mono">{fr.ownerPhone}</span>
           </p>
         </section>
 
-        <section className="rounded-xl border border-navy-900/10 bg-white p-6 text-sm">
-          <h2 className="font-semibold text-navy-900">Control</h2>
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-2 text-slate-900 dark:text-white">
+            <ShieldAlert className="h-4 w-4 text-rose-500" />
+            <h2 className="text-base font-bold">Centre Controls</h2>
+          </div>
           {fr.status === "APPROVED" ? (
             <ConfirmForm
-              message="SUSPEND: wallet freeze ho jayega aur certificate generation ruk jayegi. Confirm?"
+              message="Suspend this centre? Its wallet will be frozen immediately."
               action={setFranchiseFrozenAction}
-              className="mt-3"
+              className="mt-4"
             >
               <input type="hidden" name="id" value={fr.id} />
               <input type="hidden" name="freeze" value="1" />
               <button
                 type="submit"
-                className="w-full rounded-md bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700"
+                className="w-full rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-500"
               >
-                Suspend centre
+                Suspend Centre
               </button>
             </ConfirmForm>
           ) : fr.status === "SUSPENDED" ? (
             <ConfirmForm
-              message="Centre reactivate karein?"
+              message="Reactivate this centre and unfreeze its wallet?"
               action={setFranchiseFrozenAction}
-              className="mt-3"
+              className="mt-4"
             >
               <input type="hidden" name="id" value={fr.id} />
               <input type="hidden" name="freeze" value="0" />
               <button
                 type="submit"
-                className="w-full rounded-md bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700"
+                className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500"
               >
-                Reactivate
+                Reactivate Centre
               </button>
             </ConfirmForm>
           ) : (
-            <p className="mt-3 text-navy-700/60">
-              Control sirf approved/suspended centres ke liye.
+            <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+              Controls apply only to approved or suspended centres.
             </p>
           )}
-          <p className="mt-3 text-xs text-navy-700/60">
-            Suspend sirf Super Admin kar sakta hai.
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+            Suspension requires Super Admin privileges.
           </p>
         </section>
       </div>
-    </>
+    </div>
   );
 }

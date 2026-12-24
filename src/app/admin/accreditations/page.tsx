@@ -1,5 +1,6 @@
 // src/app/admin/accreditations/page.tsx
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { listAccreditations } from "@/modules/accreditation/service";
 import { Banner } from "@/components/admin/bits";
 
@@ -10,52 +11,68 @@ export default async function AdminAccreditations({ searchParams }: Props) {
   const items = await listAccreditations();
 
   return (
-    <>
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-2xl font-bold text-navy-900">
-          Accreditations
-        </h1>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-gradient-to-r from-[#0b132b] via-[#132043] to-[#1e2f5b] p-6 text-white shadow-sm dark:border-slate-800">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-300">
+            Trust Registry
+          </p>
+          <h1 className="mt-1 text-2xl font-bold">Accreditations</h1>
+        </div>
         <Link
           href="/admin/accreditations/new"
-          className="rounded-md bg-navy-900 px-4 py-2 text-sm font-semibold text-white"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm transition hover:brightness-105"
         >
-          + Nayi accreditation
+          <Plus className="h-4 w-4" /> New Accreditation
         </Link>
       </div>
+
       <Banner ok={sp.ok} error={sp.error} />
-      <div className="mt-4 overflow-x-auto rounded-xl border border-navy-900/10 bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-paper text-left text-xs uppercase tracking-wider text-navy-700/70">
-            <tr>
-              <th className="px-4 py-2">Name</th>
-              <th className="px-4 py-2">Cert No.</th>
-              <th className="px-4 py-2">Order</th>
-              <th className="px-4 py-2">On Cert</th>
-              <th className="px-4 py-2"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((a) => (
-              <tr key={a.id} className="border-t border-navy-900/5">
-                <td className="px-4 py-2 font-semibold text-navy-900">
-                  {a.name}
-                </td>
-                <td className="px-4 py-2">{a.certNo ?? "-"}</td>
-                <td className="px-4 py-2">{a.order}</td>
-                <td className="px-4 py-2">{a.showOnCert ? "Yes" : "-"}</td>
-                <td className="px-4 py-2">
-                  <Link
-                    className="text-xs underline"
-                    href={`/admin/accreditations/${a.id}/edit`}
-                  >
-                    edit
-                  </Link>
-                </td>
+
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+              <tr>
+                <th className="px-6 py-3.5">Name</th>
+                <th className="px-6 py-3.5">Certificate No.</th>
+                <th className="px-6 py-3.5">Order</th>
+                <th className="px-6 py-3.5">On Certificate</th>
+                <th className="px-6 py-3.5 text-right">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {items.map((a) => (
+                <tr
+                  key={a.id}
+                  className="transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                >
+                  <td className="px-6 py-3.5 font-semibold text-slate-900 dark:text-white">
+                    {a.name}
+                  </td>
+                  <td className="px-6 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300">
+                    {a.certNo ?? "-"}
+                  </td>
+                  <td className="px-6 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-300">
+                    {a.order}
+                  </td>
+                  <td className="px-6 py-3.5 text-slate-700 dark:text-slate-300">
+                    {a.showOnCert ? "Yes" : "No"}
+                  </td>
+                  <td className="px-6 py-3.5 text-right">
+                    <Link
+                      className="text-xs font-semibold text-indigo-600 hover:underline dark:text-amber-400"
+                      href={`/admin/accreditations/${a.id}/edit`}
+                    >
+                      Edit
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </>
+    </div>
   );
 }

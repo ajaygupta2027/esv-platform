@@ -19,17 +19,20 @@ export default async function EditAccreditationPage({
   if (!acc) notFound();
 
   return (
-    <>
-      <h1 className="font-display text-2xl font-bold text-navy-900">
-        Accreditation edit: {acc.name}
-      </h1>
-      <div className="mt-4">
-        <AccreditationForm
-          acc={acc}
-          error={sp.error}
-          logoUrl={publicUrl(acc.logoKey)}
-        />
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+          Edit Accreditation: {acc.name}
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Update badge logo, validity dates, or certificate visibility.
+        </p>
       </div>
-    </>
+      <AccreditationForm
+        acc={acc}
+        error={sp.error}
+        logoUrl={publicUrl(acc.logoKey)}
+      />
+    </div>
   );
 }

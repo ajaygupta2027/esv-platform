@@ -3,13 +3,16 @@ import { AccreditationForm } from "@/components/admin/accreditation-form";
 
 export default function NewAccreditationPage() {
   return (
-    <>
-      <h1 className="font-display text-2xl font-bold text-navy-900">
-        Nayi accreditation
-      </h1>
-      <div className="mt-4">
-        <AccreditationForm acc={null} />
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+          New Accreditation
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Add a compliance credential or trust badge.
+        </p>
       </div>
-    </>
+      <AccreditationForm acc={null} />
+    </div>
   );
 }

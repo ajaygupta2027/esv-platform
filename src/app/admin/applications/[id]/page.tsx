@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, FileText, Users } from "lucide-react";
 import { getApplicationDetail } from "@/modules/franchise/service";
 import { getPrivateUrl } from "@/lib/infra/storage";
 import { Banner, StatusBadge } from "@/components/admin/bits";
@@ -40,88 +41,129 @@ export default async function ApplicationDetail({
     app.status
   );
   const input =
-    "mt-1 w-full rounded-md border border-navy-900/20 px-3 py-2 text-sm focus:border-gold-500 focus:outline-none";
+    "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white";
 
   return (
-    <>
-      <Link href="/admin/applications" className="text-sm text-navy-700 underline">
-        ← Applications
-      </Link>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-2xl font-bold text-navy-900">
-          {app.instituteName}
-        </h1>
-        <StatusBadge status={app.status} />
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-gradient-to-r from-[#0b132b] via-[#132043] to-[#1e2f5b] p-6 text-white shadow-sm dark:border-slate-800">
+        <div>
+          <Link
+            href="/admin/applications"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-300 hover:underline"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to Applications
+          </Link>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold">{app.instituteName}</h1>
+            <StatusBadge status={app.status} />
+          </div>
+          <p className="mt-1 font-mono text-xs text-slate-300">
+            {app.applicationNo}
+            {app.code ? ` · Centre Code ${app.code}` : ""}
+          </p>
+        </div>
       </div>
-      <Banner ok={sp.ok} error={sp.error} />
-      <p className="font-mono text-xs text-navy-700/60">
-        {app.applicationNo}
-        {app.code ? ` · centre code ${app.code}` : ""}
-      </p>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <Banner ok={sp.ok} error={sp.error} />
+
+      <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
         <div className="space-y-6">
-          <section className="rounded-xl border border-navy-900/10 bg-white p-6 text-sm">
-            <h2 className="font-semibold text-navy-900">Institute &amp; owner</h2>
-            <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Institute &amp; Owner Details
+            </h2>
+            <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-navy-700/60">Owner</dt>
-                <dd>{app.ownerName}</dd>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">
+                  Owner
+                </dt>
+                <dd className="font-medium text-slate-900 dark:text-white">
+                  {app.ownerName}
+                </dd>
               </div>
               <div>
-                <dt className="text-navy-700/60">Mobile</dt>
-                <dd>{app.ownerPhone}</dd>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">
+                  Mobile
+                </dt>
+                <dd className="font-mono text-slate-900 dark:text-white">
+                  {app.ownerPhone}
+                </dd>
               </div>
               <div>
-                <dt className="text-navy-700/60">Email</dt>
-                <dd>{app.ownerEmail}</dd>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">
+                  Email
+                </dt>
+                <dd className="text-slate-900 dark:text-white">
+                  {app.ownerEmail}
+                </dd>
               </div>
               <div>
-                <dt className="text-navy-700/60">City / State</dt>
-                <dd>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">
+                  City / State
+                </dt>
+                <dd className="text-slate-900 dark:text-white">
                   {app.city}, {app.state}
                 </dd>
               </div>
               <div className="sm:col-span-2">
-                <dt className="text-navy-700/60">Address</dt>
-                <dd>{app.address}</dd>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">
+                  Address
+                </dt>
+                <dd className="text-slate-800 dark:text-slate-200">
+                  {app.address}
+                </dd>
               </div>
               <div className="sm:col-span-2">
-                <dt className="text-navy-700/60">Categories</dt>
-                <dd>{(docs.categories ?? []).join(", ") || "-"}</dd>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">
+                  Categories
+                </dt>
+                <dd className="text-slate-800 dark:text-slate-200">
+                  {(docs.categories ?? []).join(", ") || "-"}
+                </dd>
               </div>
               {docs.message && (
                 <div className="sm:col-span-2">
-                  <dt className="text-navy-700/60">Message</dt>
-                  <dd>{docs.message}</dd>
+                  <dt className="text-xs text-slate-500 dark:text-slate-400">
+                    Notes
+                  </dt>
+                  <dd className="text-slate-800 dark:text-slate-200">
+                    {docs.message}
+                  </dd>
                 </div>
               )}
             </dl>
           </section>
 
-          <section className="rounded-xl border border-navy-900/10 bg-white p-6 text-sm">
-            <h2 className="font-semibold text-navy-900">Documents</h2>
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-amber-500" />
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Documents
+              </h2>
+            </div>
             {docUrls.length === 0 && (
-              <p className="mt-2 text-navy-700/70">
+              <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
                 {docs.docsPending
-                  ? "Docs upload nahi hue — review call par mangwa lein."
-                  : "Koi document nahi."}
+                  ? "Documents were not uploaded during submission; request them during review."
+                  : "No documents attached."}
               </p>
             )}
-            <ul className="mt-2 space-y-1">
+            <ul className="mt-3 space-y-2 text-sm">
               {docUrls.map((d, i) => (
                 <li key={d.key}>
                   {d.url ? (
                     <a
-                      className="underline"
+                      className="font-medium text-indigo-600 underline dark:text-amber-400"
                       href={d.url}
                       target="_blank"
                       rel="noopener"
                     >
-                      Document {i + 1} (5-min link)
+                      Document {i + 1} (5-minute signed link)
                     </a>
                   ) : (
-                    <span>Document {i + 1} — storage offline</span>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      Document {i + 1} — storage unavailable
+                    </span>
                   )}
                 </li>
               ))}
@@ -129,12 +171,18 @@ export default async function ApplicationDetail({
           </section>
 
           {app.users.length > 0 && (
-            <section className="rounded-xl border border-navy-900/10 bg-white p-6 text-sm">
-              <h2 className="font-semibold text-navy-900">Portal users</h2>
-              <ul className="mt-2 space-y-1">
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-indigo-500" />
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Linked Portal Users
+                </h2>
+              </div>
+              <ul className="mt-3 space-y-1.5 text-sm text-slate-700 dark:text-slate-300">
                 {app.users.map((u) => (
                   <li key={u.id}>
-                    {u.email} · {u.role}
+                    {u.email} ·{" "}
+                    <span className="font-mono text-xs uppercase">{u.role}</span>
                   </li>
                 ))}
               </ul>
@@ -147,41 +195,41 @@ export default async function ApplicationDetail({
             <>
               {app.status === "SUBMITTED" && (
                 <ConfirmForm
-                  message="Application ko under-review me lein?"
+                  message="Move this application to under-review status?"
                   action={setUnderReviewAction}
                   className="w-full"
                 >
                   <input type="hidden" name="id" value={app.id} />
                   <button
                     type="submit"
-                    className="w-full rounded-md border border-navy-900/20 px-4 py-2 text-sm font-semibold hover:bg-white"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                   >
-                    Mark under review
+                    Mark Under Review
                   </button>
                 </ConfirmForm>
               )}
 
               <ConfirmForm
-                message="APPROVE: centre code, wallet aur partner login ban jayega. Confirm?"
+                message="Approve this centre? A code, wallet, and partner account will be created."
                 action={approveApplicationAction}
                 className="w-full"
               >
                 <input type="hidden" name="id" value={app.id} />
                 <button
                   type="submit"
-                  className="w-full rounded-md bg-green-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-green-700"
+                  className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:brightness-110"
                 >
-                  Approve &amp; affiliate
+                  Approve &amp; Affiliate
                 </button>
               </ConfirmForm>
 
               <form
                 action={decideApplicationAction}
-                className="space-y-3 rounded-xl border border-navy-900/10 bg-white p-4"
+                className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
               >
                 <input type="hidden" name="id" value={app.id} />
-                <label className="block text-sm font-medium">
-                  Reason (reject / changes dono ke liye)
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Review Note (required for rejection or changes)
                 </label>
                 <textarea
                   name="reason"
@@ -189,22 +237,22 @@ export default async function ApplicationDetail({
                   minLength={10}
                   rows={3}
                   className={input}
-                  placeholder="Kya kami hai ya kya chahiye..."
+                  placeholder="Specify missing documents or reasons..."
                 />
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="submit"
                     name="decision"
                     value="CHANGES_REQUESTED"
-                    className="rounded-md bg-amber-500 px-3 py-2 text-xs font-bold text-navy-950 hover:bg-amber-400"
+                    className="rounded-xl bg-amber-500 px-3 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
                   >
-                    Changes request
+                    Request Changes
                   </button>
                   <button
                     type="submit"
                     name="decision"
                     value="REJECTED"
-                    className="rounded-md bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700"
+                    className="rounded-xl bg-rose-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-rose-500"
                   >
                     Reject
                   </button>
@@ -212,25 +260,25 @@ export default async function ApplicationDetail({
               </form>
             </>
           ) : (
-            <p className="rounded-xl border border-navy-900/10 bg-white p-4 text-sm text-navy-700/70">
-              Ye application decide ho chuki hai.
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+              This application has already been decided.
               {app.reviewNote ? ` Note: ${app.reviewNote}` : ""}
               {app.code && (
                 <>
                   {" "}
                   Centre:{" "}
                   <Link
-                    className="underline"
+                    className="font-semibold text-indigo-600 underline dark:text-amber-400"
                     href={`/admin/franchises/${app.id}`}
                   >
                     {app.code}
                   </Link>
                 </>
               )}
-            </p>
+            </div>
           )}
         </aside>
       </div>
-    </>
+    </div>
   );
 }

@@ -15,13 +15,16 @@ export default async function EditCoursePage({ params, searchParams }: Props) {
   if (!course) notFound();
 
   return (
-    <>
-      <h1 className="font-display text-2xl font-bold text-navy-900">
-        Course edit: {course.title}
-      </h1>
-      <div className="mt-4">
-        <CourseForm course={course} error={sp.error} />
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+          Edit Course: {course.title}
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Update metadata or toggle public catalog visibility.
+        </p>
       </div>
-    </>
+      <CourseForm course={course} error={sp.error} />
+    </div>
   );
 }

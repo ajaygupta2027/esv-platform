@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { saveCourseAction } from "@/modules/course/admin.actions";
 
 type Course = {
@@ -19,30 +17,28 @@ export function CourseForm({
   course: Course;
   error?: string | null;
 }) {
-  const router = useRouter();
   const input =
-    "mt-1 w-full rounded-md border border-navy-900/20 px-3 py-2 text-sm focus:border-gold-500 focus:outline-none";
-
-  useEffect(() => {
-    // server action success par redirect ho chuka hota hai; yahan kuch nahi
-  }, [router]);
+    "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white";
 
   return (
     <form
       action={saveCourseAction}
-      className="max-w-xl space-y-4 rounded-xl border border-navy-900/10 bg-white p-6"
+      className="max-w-xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900"
     >
       {error && (
         <p
           role="alert"
-          className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700"
+          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-950/50 dark:text-red-200"
         >
           {error}
         </p>
       )}
       {course && <input type="hidden" name="id" value={course.id} />}
+
       <div>
-        <label className="text-sm font-medium">Course title</label>
+        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          Course Title
+        </label>
         <input
           name="title"
           required
@@ -50,19 +46,24 @@ export function CourseForm({
           className={input}
         />
       </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="text-sm font-medium">Category</label>
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Category
+          </label>
           <input
             name="category"
             required
             defaultValue={course?.category}
-            placeholder="COMPUTER / BEAUTY / TRADE..."
+            placeholder="COMPUTER, BEAUTY, TRADE"
             className={input}
           />
         </div>
         <div>
-          <label className="text-sm font-medium">Duration (months)</label>
+          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Duration (months)
+          </label>
           <input
             name="durationMonths"
             type="number"
@@ -74,22 +75,24 @@ export function CourseForm({
           />
         </div>
       </div>
+
       {course && (
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2.5 text-sm font-medium text-slate-700 dark:text-slate-200">
           <input
             type="checkbox"
             name="active"
             defaultChecked={course.active}
-            className="accent-navy-900"
-          />{" "}
-          Active (public site par dikhe)
+            className="h-4 w-4 accent-amber-500"
+          />
+          Active on public catalog
         </label>
       )}
+
       <button
         type="submit"
-        className="rounded-md bg-navy-900 px-5 py-2 text-sm font-semibold text-white hover:bg-navy-700"
+        className="rounded-xl bg-gradient-to-r from-[#0b132b] to-indigo-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110"
       >
-        Save
+        Save Course
       </button>
     </form>
   );
