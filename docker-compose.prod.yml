@@ -1,0 +1,74 @@
+name: esv-prod
+
+services:
+  app:
+    build:
+      context: .
+    container_name: esv-app
+    restart: unless-stopped
+    env_file: .env.production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - esv-internal
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: esv-prod-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - esv_prod_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - esv-internal
+
+  redis:
+    image: redis:7-alpine
+    container_name: esv-prod-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - esv_prod_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - esv-internal
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: esv-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    networks:
+      - esv-internal
+
+volumes:
+  esv_prod_pgdata:
+  esv_prod_redisdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  esv-internal:
