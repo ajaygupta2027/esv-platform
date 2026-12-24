@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
-import { signIn } from "./auth";
+import { signIn, signOut } from "./auth";
 import { loginSchema } from "./schemas";
 import { homeFor } from "./policies";
 import { db } from "@/lib/infra/db";
@@ -50,4 +50,8 @@ export async function loginAction(
   }
 
   redirect(homeFor(user.role));
+}
+
+export async function signOutAction() {
+  await signOut({ redirectTo: "/login" });
 }

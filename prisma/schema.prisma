@@ -104,6 +104,7 @@ model Franchise {
   certificates      Certificate[]   @relation("FranchiseCerts")
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
+  applicationNo     String?         @unique
 
   @@index([status])
 }
@@ -307,4 +308,12 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@index([actorId, createdAt])
+}
+
+
+model Sequence {
+  key   String @id
+  value Int    @default(0)
+
+  @@map("sequences")
 }
