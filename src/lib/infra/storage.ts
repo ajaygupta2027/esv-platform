@@ -60,3 +60,20 @@ export async function getPrivateUrl(
 export function publicUrl(key: string): string | null {
   return env.R2_PUBLIC_URL ? `${env.R2_PUBLIC_URL}/${key}` : null;
 }
+
+
+export async function putPublicObject(
+  key: string,
+  body: Buffer,
+  contentType: string
+): Promise<string> {
+  await r2().send(
+    new PutObjectCommand({
+      Bucket: env.R2_BUCKET_PUBLIC,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+    })
+  );
+  return key;
+}

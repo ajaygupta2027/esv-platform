@@ -196,6 +196,14 @@ export default function LoginPage() {
                 <path d="m12 5 7 7-7 7" />
               </svg>
             </button>
+
+            <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">
+              Student?{" "}
+              <Link href="/student-login" className="underline">
+                Sign in with OTP
+              </Link>
+            </p>
+
           </form>
 
           <div className="mt-6 border-t border-slate-100 pt-4 flex items-center justify-between text-xs text-slate-500">

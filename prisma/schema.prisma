@@ -243,12 +243,15 @@ model Accreditation {
 
 model PriceConfig {
   id            String   @id @default(cuid())
-  key           String   @unique
+  key           String   // CERTIFICATE_PRICE - append-only rows
   valuePaise    Int
   effectiveFrom DateTime
   note          String?
   updatedAt     DateTime @updatedAt
+
+  @@unique([key, effectiveFrom])
 }
+
 
 model PriceHistory {
   id         String   @id @default(cuid())
@@ -277,11 +280,14 @@ model OutboxEvent {
   id          String    @id @default(cuid())
   type        String
   payload     Json
+  attempts    Int       @default(0)
+  lastError   String?
   createdAt   DateTime  @default(now())
   processedAt DateTime?
 
   @@index([processedAt, createdAt])
 }
+
 
 model NotificationLog {
   id        String         @id @default(cuid())

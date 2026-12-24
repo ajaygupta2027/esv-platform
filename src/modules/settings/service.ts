@@ -2,8 +2,22 @@ import { db } from "@/lib/infra/db";
 
 export const PRICE_KEY = "CERTIFICATE_PRICE";
 
-export async function getPriceConfig() {
-  return db.priceConfig.findUnique({ where: { key: PRICE_KEY } });
+export async function getActivePrice(now = new Date()) {
+  return db.priceConfig.findFirst({
+    where: { key: PRICE_KEY, effectiveFrom: { lte: now } },
+    orderBy: { effectiveFrom: "desc" },
+  });
+}
+
+export async function getPendingPrice(now = new Date()) {
+  return db.priceConfig.findFirst({
+    where: { key: PRICE_KEY, effectiveFrom: { gt: now } },
+    orderBy: { effectiveFrom: "asc" },
+  });
+}
+
+export async function getPriceConfig(now = new Date()) {
+  return getActivePrice(now);
 }
 
 export async function getPriceHistory() {

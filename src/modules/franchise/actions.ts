@@ -132,7 +132,7 @@ export async function applyAction(
 
   // TEMP HQ alert — Phase 5 me outbox worker iski jagah lega (ADR-006)
   await sendMail(
-    "info@eduskillvision.com",
+    "eduskillvision@gmail.com",
     `New franchise application: ${applicationNo}`,
     `<p><b>${parsed.data.instituteName}</b> (${parsed.data.city}, ${parsed.data.state})</p>
      <p>Owner: ${parsed.data.ownerName} · ${parsed.data.ownerPhone} · ${parsed.data.ownerEmail}</p>

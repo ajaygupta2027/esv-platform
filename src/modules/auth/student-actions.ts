@@ -1,0 +1,51 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { AuthError } from "next-auth";
+import { db } from "@/lib/infra/db";
+import { generateAndSendOtp } from "@/lib/infra/otp";
+import { signIn } from "./auth";
+
+export type OtpState = { error?: string; message?: string } | null;
+
+export async function sendOtpAction(
+  _prev: OtpState,
+  formData: FormData
+): Promise<OtpState> {
+  const phone = String(formData.get("phone") ?? "").trim();
+  if (!/^[6-9]\d{9}$/.test(phone)) {
+    return { error: "Enter a valid 10-digit Indian mobile number." };
+  }
+
+  const student = await db.student.findFirst({
+    where: { phone },
+    select: { id: true },
+  });
+  if (!student) {
+    return {
+      error:
+        "No student record matches this number. Please contact your training centre.",
+    };
+  }
+
+  const res = await generateAndSendOtp(phone);
+  if (!res.ok) return { error: res.error ?? "Failed to send OTP." };
+  return { message: `OTP sent to ${phone} (valid for 5 minutes).` };
+}
+
+export async function studentLoginAction(
+  _prev: OtpState,
+  formData: FormData
+): Promise<OtpState> {
+  const phone = String(formData.get("phone") ?? "").trim();
+  const otp = String(formData.get("otp") ?? "").trim();
+  try {
+    await signIn("credentials", { phone, otp, redirect: false });
+  } catch (e) {
+    if (e instanceof AuthError) {
+      return { error: "Invalid or expired OTP." };
+    }
+    throw e;
+  }
+  redirect("/student");
+}

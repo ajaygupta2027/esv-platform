@@ -1,57 +1,46 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { signIn, signOut } from "./auth";
 import { loginSchema } from "./schemas";
-import { homeFor } from "./policies";
-import { db } from "@/lib/infra/db";
 
-export type LoginState = { error?: string } | null;
+export type AuthFormState = { error?: string } | null;
 
 export async function loginAction(
-  _prev: LoginState,
+  _prev: AuthFormState,
   formData: FormData
-): Promise<LoginState> {
-  const emailRaw = formData.get("email");
-  const passwordRaw = formData.get("password");
+): Promise<AuthFormState> {
+  const raw = {
+    email: String(formData.get("email") ?? "").trim(),
+    password: String(formData.get("password") ?? ""),
+  };
 
-  const parsed = loginSchema.safeParse({
-    email: typeof emailRaw === "string" ? emailRaw.trim() : "",
-    password: typeof passwordRaw === "string" ? passwordRaw : "",
-  });
-
-  if (!parsed.success) {
-    return { error: "Email aur password dono sahi bharein." };
+  const parsed = loginSchema.safeParse(raw);
+  if (!parsed.success || !("email" in parsed.data)) {
+    return { error: "Enter a valid email address and password." };
   }
 
   const email = parsed.data.email.toLowerCase();
+  const password = parsed.data.password;
 
   try {
     await signIn("credentials", {
       email,
-      password: parsed.data.password,
-      redirect: false,
+      password,
+      redirectTo: "/admin",
     });
   } catch (e) {
     if (e instanceof AuthError) {
-      return { error: "Email ya password galat hai." };
+      return { error: "Invalid email or password." };
     }
     throw e;
   }
 
-  const user = await db.user.findUnique({
-    where: { email },
-    select: { role: true, isActive: true },
-  });
-
-  if (!user || !user.isActive) {
-    return { error: "Session create nahi hua, dobara try karein." };
-  }
-
-  redirect(homeFor(user.role));
+  return null;
 }
 
-export async function signOutAction() {
+export async function signOutAction(): Promise<void> {
   await signOut({ redirectTo: "/login" });
 }
+
+export type LoginState = AuthFormState;

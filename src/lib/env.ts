@@ -17,6 +17,8 @@ const schema = z.object({
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("EduSkillVision <no-reply@eduskillvision.com>"),
   FAST2SMS_API_KEY: z.string().optional(),
+  WORKER_CONCURRENCY: z.coerce.number().optional(),
+  R2_BUCKET_PUBLIC: z.string().min(1).default("esv-public"),
 });
 
 export const env = schema.parse(process.env);

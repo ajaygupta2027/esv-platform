@@ -47,16 +47,21 @@ async function main() {
     await db.accreditation.upsert({ where: { key: a.key }, update: a, create: a });
   }
 
-  await db.priceConfig.upsert({
+  const existingPrice = await db.priceConfig.findFirst({
     where: { key: "CERTIFICATE_PRICE" },
-    update: {},
-    create: {
-      key: "CERTIFICATE_PRICE",
-      valuePaise: 20000,
-      effectiveFrom: new Date(),
-      note: "Launch price",
-    },
+    orderBy: { effectiveFrom: "desc" },
   });
+  if (!existingPrice) {
+    await db.priceConfig.create({
+      data: {
+        key: "CERTIFICATE_PRICE",
+        valuePaise: 20000,
+        effectiveFrom: new Date(),
+        note: "Initial seed rate",
+      },
+    });
+  }
+
 
   console.log("[seed] done: courses, accreditations, price config ready.");
 }
