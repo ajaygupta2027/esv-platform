@@ -1,10 +1,25 @@
 "use server";
 
 import { AuthError } from "next-auth";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/infra/db";
 import { signIn, signOut } from "./auth";
 import { loginSchema } from "./schemas";
 
 export type AuthFormState = { error?: string } | null;
+
+function resolveDashboardPath(role: string | null | undefined): string {
+  switch (role) {
+    case "PARTNER":
+    case "FRANCHISE":
+    case "FRANCHISE_ADMIN":
+      return "/partner";
+    case "STUDENT":
+      return "/student";
+    default:
+      return "/admin";
+  }
+}
 
 export async function loginAction(
   _prev: AuthFormState,
@@ -27,7 +42,7 @@ export async function loginAction(
     await signIn("credentials", {
       email,
       password,
-      redirectTo: "/admin",
+      redirect: false,
     });
   } catch (e) {
     if (e instanceof AuthError) {
@@ -36,7 +51,12 @@ export async function loginAction(
     throw e;
   }
 
-  return null;
+  const user = await db.user.findUnique({
+    where: { email },
+    select: { role: true },
+  });
+
+  redirect(resolveDashboardPath(user?.role));
 }
 
 export async function signOutAction(): Promise<void> {
