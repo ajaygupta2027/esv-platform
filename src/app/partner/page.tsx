@@ -4,23 +4,66 @@ import { db } from "@/lib/infra/db";
 import { auth } from "@/modules/auth/auth";
 import { getWalletSummary } from "@/modules/wallet/service";
 import { getPriceConfig } from "@/modules/settings/service";
+import { AffiliationCertCard } from "@/components/partner/affiliation-cert-card";
 
 export default async function PartnerDashboard() {
   const session = await auth();
   const user = session?.user?.id
     ? await db.user.findUnique({
-        where: { id: session.user.id },
-        select: {
-          franchiseId: true,
-          franchise: { select: { instituteName: true, status: true } },
+      where: { id: session.user.id },
+      select: {
+        franchiseId: true,
+        franchise: {
+          select: {
+            id: true,
+            code: true,
+            instituteName: true,
+            status: true,
+            affiliationCert: {
+              select: {
+                serial: true,
+                verifyCode: true,
+                pdfKey: true,
+                issuedAt: true,
+              },
+            },
+            _count: { select: { certificates: true } },
+          },
         },
-      })
+      },
+    })
     : null;
 
-  const summary = user?.franchiseId
-    ? await getWalletSummary(user.franchiseId)
-    : null;
+  const franchise = user?.franchise;
+  const franchiseId = user?.franchiseId;
+
+  const affCert =
+    franchise?.affiliationCert ??
+    (franchiseId
+      ? await db.certificate.findFirst({
+        where: { franchiseId, kind: "AFFILIATION", pdfKey: { not: null } },
+        orderBy: { issuedAt: "desc" },
+        select: { serial: true, verifyCode: true, pdfKey: true, issuedAt: true },
+      })
+      : null);
+
+  const summary = franchiseId ? await getWalletSummary(franchiseId) : null;
   const price = await getPriceConfig();
+
+  const rawCert = franchise?.affiliationCert as
+    | {
+      serial?: string | null;
+      verifyCode?: string | null;
+      pdfKey?: string | null;
+      key?: string | null;
+      issuedAt?: Date | string | null;
+    }
+    | null
+    | undefined;
+
+  const certKey = rawCert?.pdfKey ?? rawCert?.key ?? null;
+  const totalCertRows = franchise?._count.certificates ?? 0;
+  const issuedStudentCerts = Math.max(0, totalCertRows - (rawCert ? 1 : 0));
 
   const cards = [
     {
@@ -41,8 +84,8 @@ export default async function PartnerDashboard() {
     },
     {
       label: "Certificates Issued",
-      value: "0",
-      meta: "Issuance engine arrives in Phase 4",
+      value: issuedStudentCerts.toLocaleString("en-IN"),
+      meta: "Student credentials issued",
       icon: Award,
       accent: "from-indigo-500 to-purple-600",
     },
@@ -58,7 +101,7 @@ export default async function PartnerDashboard() {
               Affiliated Centre
             </p>
             <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
-              {user?.franchise?.instituteName ?? "Partner Dashboard"}
+              {franchise?.instituteName ?? "Partner Dashboard"}
             </h1>
             <p className="mt-1 text-sm text-slate-300">
               Track your prepaid wallet balance, current certificate rate, and
@@ -74,7 +117,7 @@ export default async function PartnerDashboard() {
         </div>
       </div>
 
-      {user?.franchise?.status === "SUSPENDED" && (
+      {franchise?.status === "SUSPENDED" && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/50 dark:text-rose-200">
           Your centre is currently suspended. Certificate issuance and wallet
           recharges are paused until support reactivates your account.
@@ -108,6 +151,16 @@ export default async function PartnerDashboard() {
           </div>
         ))}
       </div>
+
+      <AffiliationCertCard
+        instituteName={franchise?.instituteName ?? "Affiliated Centre"}
+        code={franchise?.code}
+        serial={affCert?.serial}
+        verifyCode={affCert?.verifyCode}
+        pdfKey={affCert?.pdfKey}
+        issuedAt={affCert?.issuedAt}
+      />
+
 
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
         Pricing revision notices and WhatsApp/Email delivery alerts will appear

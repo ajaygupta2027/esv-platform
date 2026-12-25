@@ -11,6 +11,36 @@ export const metadata: Metadata = {
 
 type Props = { params: Promise<{ code: string }> };
 
+type StudentSnapshot = {
+  instituteName?: string;
+  ownerName?: string;
+  owner?: string;
+  director?: string;
+  address?: string;
+  street?: string;
+  city?: string;
+  state?: string;
+  pincode?: string;
+};
+
+type CourseSnapshot = {
+  type?: string;
+  title?: string;
+  durationMonths?: number;
+  grade?: string;
+  validUntil?: string;
+};
+
+type FranchiseRel = {
+  code?: string | null;
+  instituteName?: string | null;
+  ownerName?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  status?: string | null;
+};
+
 export default async function VerifyPage({ params }: Props) {
   const { code } = await params;
   const ip = await clientIp();
@@ -48,11 +78,117 @@ export default async function VerifyPage({ params }: Props) {
     );
   }
 
-  const course = cert.courseSnapshot as {
-    title?: string;
-    durationMonths?: number;
-    grade?: string;
-  };
+  const studentSnap = (cert.studentSnapshot ?? {}) as StudentSnapshot;
+  const courseSnap = (cert.courseSnapshot ?? {}) as CourseSnapshot;
+  const franchiseRel = (
+    cert as typeof cert & { franchise?: FranchiseRel | null }
+  ).franchise;
+
+  const isAffiliation =
+    cert.kind === "AFFILIATION" || courseSnap.type === "AFFILIATION";
+
+  const pdfHref =
+    cert.pdfKey && env.R2_PUBLIC_URL
+      ? `${env.R2_PUBLIC_URL.replace(/\/+$/, "")}/${cert.pdfKey.replace(/^\/+/, "")}`
+      : null;
+
+  if (isAffiliation) {
+    const instituteName =
+      studentSnap.instituteName ?? franchiseRel?.instituteName ?? cert.studentName;
+
+    const ownerName =
+      studentSnap.ownerName ??
+      studentSnap.owner ??
+      studentSnap.director ??
+      franchiseRel?.ownerName ??
+      "-";
+
+    const centreAddress =
+      [
+        studentSnap.address ?? studentSnap.street ?? franchiseRel?.address,
+        studentSnap.city ?? franchiseRel?.city,
+        studentSnap.state ?? franchiseRel?.state,
+        studentSnap.pincode,
+      ]
+        .filter((v): v is string => Boolean(v && v.trim()))
+        .join(", ") || "-";
+
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-16">
+        <div className="rounded-xl border-2 border-amber-500/50 bg-white p-8">
+          <p className="text-xs font-bold uppercase tracking-widest text-amber-700">
+            Authorized centre affiliation
+          </p>
+          <h1 className="mt-3 font-display text-3xl font-bold text-navy-900">
+            {instituteName}
+          </h1>
+          <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-navy-700/60">Centre code</dt>
+              <dd className="font-mono font-semibold text-navy-900">
+                {cert.franchiseCode}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-navy-700/60">Affiliation serial</dt>
+              <dd className="font-mono font-semibold text-navy-900">
+                {cert.serial}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-navy-700/60">Owner / Director</dt>
+              <dd className="font-semibold text-navy-900">{ownerName}</dd>
+            </div>
+            <div>
+              <dt className="text-navy-700/60">Valid until</dt>
+              <dd className="font-semibold text-navy-900">
+                {courseSnap.validUntil
+                  ? new Date(courseSnap.validUntil).toLocaleDateString("en-IN", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : "-"}
+              </dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-navy-700/60">Centre address</dt>
+              <dd className="font-medium text-navy-900">{centreAddress}</dd>
+            </div>
+            <div>
+              <dt className="text-navy-700/60">Issued on</dt>
+              <dd className="font-semibold text-navy-900">
+                {new Date(cert.issuedAt).toLocaleDateString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </dd>
+            </div>
+          </dl>
+          {pdfHref && (
+            <a
+              href={pdfHref}
+              target="_blank"
+              rel="noopener"
+              className="mt-6 inline-block rounded-md bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700"
+            >
+              Affiliation certificate PDF dekhein
+            </a>
+          )}
+          <p className="mt-6 text-xs text-navy-700/60">
+            Ye affiliation record EduSkillVision ke system me verified hai.
+          </p>
+        </div>
+        <Link
+          href="/verify"
+          className="mt-4 inline-block text-sm text-navy-700 underline"
+        >
+          Doosra certificate verify karein
+        </Link>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-16">
@@ -67,19 +203,19 @@ export default async function VerifyPage({ params }: Props) {
           <div>
             <dt className="text-navy-700/60">Course</dt>
             <dd className="font-semibold text-navy-900">
-              {course.title ?? "-"}
+              {courseSnap.title ?? "-"}
             </dd>
           </div>
           <div>
             <dt className="text-navy-700/60">Grade</dt>
             <dd className="font-semibold text-navy-900">
-              {course.grade ?? "-"}
+              {courseSnap.grade ?? "-"}
             </dd>
           </div>
           <div>
             <dt className="text-navy-700/60">Duration</dt>
             <dd className="font-semibold text-navy-900">
-              {course.durationMonths ?? "-"} months
+              {courseSnap.durationMonths ?? "-"} months
             </dd>
           </div>
           <div>
@@ -101,9 +237,9 @@ export default async function VerifyPage({ params }: Props) {
             <dd className="font-mono text-navy-900">{cert.franchiseCode}</dd>
           </div>
         </dl>
-        {cert.pdfKey && env.R2_PUBLIC_URL && (
+        {pdfHref && (
           <a
-            href={`${env.R2_PUBLIC_URL}/${cert.pdfKey}`}
+            href={pdfHref}
             target="_blank"
             rel="noopener"
             className="mt-6 inline-block rounded-md bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700"

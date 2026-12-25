@@ -78,6 +78,15 @@ export async function getFranchiseDetail(id: string) {
   return db.franchise.findUnique({
     where: { id },
     include: {
+      affiliationCert: {
+        select: {
+          id: true,
+          serial: true,
+          verifyCode: true,
+          pdfKey: true,
+          issuedAt: true,
+        },
+      },
       wallet: {
         include: {
           transactions: { orderBy: { createdAt: "desc" }, take: 20 },

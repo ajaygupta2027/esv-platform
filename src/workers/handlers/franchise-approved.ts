@@ -1,3 +1,4 @@
+// workers/handlers/franchise-approved.ts
 import { randomBytes } from "node:crypto";
 import QRCode from "qrcode";
 import { db } from "@/lib/infra/db";

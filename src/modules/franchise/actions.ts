@@ -139,6 +139,18 @@ export async function applyAction(
      <p>Application No: ${applicationNo}</p>`
   );
 
+  // Applicant confirmation mail
+  await sendMail(
+    parsed.data.ownerEmail.toLowerCase(),
+    `Application received — ${applicationNo} | EduSkillVision`,
+    `<p>Namaste ${parsed.data.ownerName},</p>
+     <p><b>${parsed.data.instituteName}</b> ke liye aapki franchise application submit ho gayi hai.</p>
+     <p>Application No: <b>${applicationNo}</b><br/>
+     Status: <b>SUBMITTED</b></p>
+     <p>Review ke baad aapko email par update mil jayega.</p>`
+  );
+
+
   return { ok: true, applicationNo };
 }
 

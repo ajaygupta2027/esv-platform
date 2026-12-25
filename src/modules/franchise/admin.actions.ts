@@ -47,6 +47,7 @@ export async function approveApplicationAction(formData: FormData) {
     const { userId } = await requireRoles("SUPER_ADMIN", "ADMIN");
     const year = new Date().getFullYear();
     const tempPassword = randomBytes(9).toString("base64url");
+    const passwordHash = await bcrypt.hash(tempPassword, 12);
 
     await db.$transaction(async (tx) => {
       const fr = await tx.franchise.findUnique({ where: { id } });
@@ -56,9 +57,13 @@ export async function approveApplicationAction(formData: FormData) {
         throw new Error("Ye application already decide ho chuki hai.");
       }
 
-      // owner email ka user already kisi dusre centre se linked ho to block
+      const normalizedEmail = fr.ownerEmail.trim().toLowerCase();
+      if (!normalizedEmail) {
+        throw new Error("Owner email missing hai.");
+      }
+
       const existingUser = await tx.user.findUnique({
-        where: { email: fr.ownerEmail },
+        where: { email: normalizedEmail },
       });
 
       if (
@@ -83,7 +88,12 @@ export async function approveApplicationAction(formData: FormData) {
 
       await tx.franchise.update({
         where: { id },
-        data: { status: "APPROVED", code, reviewNote: null },
+        data: {
+          status: "APPROVED",
+          code,
+          ownerEmail: normalizedEmail,
+          reviewNote: null,
+        },
       });
 
       await createWallet(id, tx);
@@ -93,10 +103,23 @@ export async function approveApplicationAction(formData: FormData) {
           data: {
             role: "FRANCHISE",
             name: fr.ownerName,
-            email: fr.ownerEmail,
+            email: normalizedEmail,
             phone: fr.ownerPhone,
             franchiseId: id,
-            passwordHash: await bcrypt.hash(tempPassword, 12),
+            passwordHash,
+            isActive: true,
+          },
+        });
+      } else {
+        await tx.user.update({
+          where: { id: existingUser.id },
+          data: {
+            role: "FRANCHISE",
+            name: fr.ownerName,
+            phone: fr.ownerPhone,
+            franchiseId: id,
+            passwordHash,
+            isActive: true,
           },
         });
       }
@@ -124,7 +147,7 @@ export async function approveApplicationAction(formData: FormData) {
         `EduSkillVision centre approval - ${fr.code}`,
         `<p>Namaste ${fr.ownerName},</p>
          <p><b>${fr.instituteName}</b> ab ESV affiliated centre hai. Centre code: <b>${fr.code}</b></p>
-         <p>Partner login: https://eduskillvision.com/login<br/>Email: ${fr.ownerEmail}<br/>Temporary password: <b>${tempPassword}</b></p>
+         <p>Partner login: https://eduskillvision.com/login<br/>Email: ${fr.ownerEmail}<br/>Temporary password: <code style="white-space:nowrap">${tempPassword}</code></p>
          <p>Pehle login par password badal lein. Wallet recharge karne ke baad certificates generate kar sakte hain.</p>`
       );
     }
@@ -135,6 +158,7 @@ export async function approveApplicationAction(formData: FormData) {
 
   revalidatePath("/admin/applications");
   revalidatePath("/admin/franchises");
+  revalidatePath("/partner");
   redirect(`/admin/applications/${id}?ok=approved`);
 }
 
@@ -222,5 +246,7 @@ export async function setFranchiseFrozenAction(formData: FormData) {
   }
 
   revalidatePath("/admin/franchises");
+  revalidatePath(`/admin/franchises/${id}`);
+  revalidatePath("/partner");
   redirect(`/admin/franchises/${id}?ok=${freeze ? "suspended" : "reactivated"}`);
 }

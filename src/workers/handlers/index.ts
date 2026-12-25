@@ -1,3 +1,4 @@
+// workers/handlers/index.ts
 import { handleFranchiseApproved } from "./franchise-approved";
 
 export type EventHandler = (payload: Record<string, unknown>) => Promise<void>;
