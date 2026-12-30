@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/infra/db";
 import { signIn, signOut } from "./auth";
 import { loginSchema } from "./schemas";
+import { rateLimit, clientIp } from "@/lib/infra/ratelimit";
 
 export type AuthFormState = { error?: string } | null;
 
@@ -29,6 +30,11 @@ export async function loginAction(
     email: String(formData.get("email") ?? "").trim(),
     password: String(formData.get("password") ?? ""),
   };
+
+  const ip = await clientIp();
+  if (!(await rateLimit(`rl:login:${ip}`, 5, 600))) {
+    return { error: "Bahut saari koshish — 10 minute baad try karein." };
+  }
 
   const parsed = loginSchema.safeParse(raw);
   if (!parsed.success || !("email" in parsed.data)) {

@@ -12,6 +12,8 @@ const LINKS = [
   ["/admin/accreditations", "Accreditations"],
   ["/admin/pricing", "Pricing"],
   ["/admin/audit", "Audit log"],
+  ["/admin/notifications", "Notifications"],
+  ["/admin/reports", "Reports"],
 ] as const;
 
 export function AdminNav({ name }: { name?: string | null }) {

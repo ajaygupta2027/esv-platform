@@ -8,6 +8,7 @@ import {
   Wallet,
   Users,
   Award,
+  Bell,
   LogOut,
   Menu,
   X,
@@ -23,15 +24,22 @@ const NAV_ITEMS = [
   { href: "/partner/wallet", label: "Wallet & Recharge", icon: Wallet },
   { href: "/partner/students", label: "Students", icon: Users },
   { href: "/partner/certificates", label: "Certificates", icon: Award },
+  { href: "/partner/notifications", label: "Notifications", icon: Bell },
 ] as const;
 
 type Props = {
   name?: string | null;
   code?: string | null;
+  unreadNotifications?: number;
   children: React.ReactNode;
 };
 
-export function PartnerShell({ name, code, children }: Props) {
+export function PartnerShell({
+  name,
+  code,
+  unreadNotifications = 0,
+  children,
+}: Props) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -124,6 +132,11 @@ export function PartnerShell({ name, code, children }: Props) {
                 {!collapsed && (
                   <>
                     <span className="flex-1 truncate">{label}</span>
+                    {href === "/partner/notifications" && unreadNotifications > 0 && (
+                      <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                        {unreadNotifications}
+                      </span>
+                    )}
                     {active && (
                       <ChevronRight className="h-3.5 w-3.5 text-amber-300/80" />
                     )}
@@ -177,6 +190,18 @@ export function PartnerShell({ name, code, children }: Props) {
             <span className="hidden text-xs font-medium text-slate-600 dark:text-slate-300 sm:inline">
               {name}
             </span>
+            <Link
+              href="/partner/notifications"
+              aria-label="Notifications"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-amber-400 hover:text-amber-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadNotifications > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold text-slate-950">
+                  {unreadNotifications}
+                </span>
+              )}
+            </Link>
             <ThemeToggle />
             <form action={signOutAction}>
               <button

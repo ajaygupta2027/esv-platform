@@ -2,7 +2,21 @@ import { Worker, type Job } from "bullmq";
 import { env } from "@/lib/env";
 import { db } from "@/lib/infra/db";
 import { OUTBOX_QUEUE, enqueueOutbox } from "@/lib/infra/queue";
+import { dispatchEvent } from "@/modules/notification/dispatcher";
 import { HANDLERS } from "./handlers";
+
+const NOTIFY_EVENTS = new Set([
+  "franchise.application_submitted",
+  "franchise.approved",
+  "franchise.rejected",
+  "franchise.changes_requested",
+  "franchise.suspended",
+  "franchise.reactivated",
+  "wallet.recharged",
+  "certificate.issued",
+  "price.updated",
+  "contact.message",
+]);
 
 export async function processOutboxJob(
   job: Job<{ outboxEventId: string }>
@@ -24,6 +38,17 @@ export async function processOutboxJob(
 
   try {
     await handler(event.payload as Record<string, unknown>);
+
+    if (NOTIFY_EVENTS.has(event.type)) {
+      await dispatchEvent(event.type, event.payload as Record<string, unknown>);
+      if (event.type === "price.updated") {
+        await db.priceHistory.updateMany({
+          where: { noticeSent: false },
+          data: { noticeSent: true },
+        });
+      }
+    }
+
     await db.outboxEvent.update({
       where: { id },
       data: { processedAt: new Date(), attempts: { increment: 1 } },

@@ -5,6 +5,7 @@ import { AuthError } from "next-auth";
 import { db } from "@/lib/infra/db";
 import { generateAndSendOtp } from "@/lib/infra/otp";
 import { signIn } from "./auth";
+import { rateLimit, clientIp } from "@/lib/infra/ratelimit";
 
 export type OtpState = { error?: string; message?: string } | null;
 
@@ -12,6 +13,12 @@ export async function sendOtpAction(
   _prev: OtpState,
   formData: FormData
 ): Promise<OtpState> {
+
+  const ip = await clientIp();
+  if (!(await rateLimit(`rl:otp:${ip}`, 3, 600))) {
+    return { error: "Bahut saari koshish — 10 minute baad try karein." };
+  }
+
   const phone = String(formData.get("phone") ?? "").trim();
   if (!/^[6-9]\d{9}$/.test(phone)) {
     return { error: "Enter a valid 10-digit Indian mobile number." };

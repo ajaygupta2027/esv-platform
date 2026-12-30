@@ -29,3 +29,17 @@ Issuance runs TX1 (debit + certificate row with pdfKey null), renders and upload
 ## ADR-016: Two R2 buckets
 esv-private for KYB documents; esv-public for certificates and accreditation logos.
 
+## ADR-017: Outbox = DB source-of-truth + BullMQ transport + sweep
+emit() row likhta hai aur enqueue karta hai; enqueue fail ho to 30s sweep stale rows
+uthata hai. Handlers idempotent (processedAt guard). Retry: BullMQ 3 attempts + row attempts counter.
+## ADR-018: Affiliation cert = franchise.approved subscriber (worker me), approve action se decoupled
+## ADR-019: Student login = phone+OTP (Fast2SMS); dev me OTP console-log, prod me key mandatory
+## ADR-020: OTP rules — 5 min TTL, 60s resend cooldown, 5 verify attempts, Redis storage
+
+## ADR-021: Temp password email synchronous rahega (outbox me credentials store nahi karte)
+## ADR-022: Notification templates DB-driven; WhatsApp providerTemplateId admin console me map hota hai
+## ADR-023: Per-channel failure doosre channels ko nahi rokta; FAILED logs console se resend hote hain
+
+## ADR-024: pino skip — Sentry + /api/health + structured console logs kaafi (volume abhi kam)
+## ADR-025: Crons BullMQ job-scheduler se (15-min reconcile), system cron sirf backups ke liye
+## ADR-026: Backups aws-cli + R2 endpoint se (egress free), drill weekly automated
