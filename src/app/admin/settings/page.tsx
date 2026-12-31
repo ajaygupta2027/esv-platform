@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   Lock,
   Smartphone,
+  KeyRound,
 } from "lucide-react";
 import { getPriceConfig } from "@/modules/settings/service";
 import {
@@ -22,11 +23,20 @@ import {
 import { isStorageConfigured } from "@/lib/infra/storage";
 import { Banner } from "@/components/admin/bits";
 import { db } from "@/lib/infra/db";
+import { auth } from "@/modules/auth/auth";
+import { changeAdminPasswordAction } from "@/modules/admin/security.actions";
+import { TotpSetup } from "@/components/auth/totp-setup";
 
 type Props = { searchParams: Promise<{ ok?: string; error?: string }> };
 
 export default async function AdminSettingsPage({ searchParams }: Props) {
   const sp = await searchParams;
+  const session = await auth();  // ← YE LINE ADD KARO
+  
+  const adminUser = session?.user?.id
+    ? await db.user.findUnique({ where: { id: session.user.id }, select: { totpSecret: true } })
+    : null;
+
   const priceConfig = await getPriceConfig();
   const storageOk = isStorageConfigured();
   const otpChannelRow = await db.appSetting.findUnique({ where: { key: "STUDENT_OTP_CHANNEL" } });
@@ -253,7 +263,89 @@ export default async function AdminSettingsPage({ searchParams }: Props) {
             </button>
           </form>
         </section>
+
+
+        {/* Admin Security */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-red-600 text-white">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Administrator Security
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Apna password rotate karein aur 2FA setup karein (Super Admin ke liye recommended)
+              </p>
+            </div>
+          </div>
+
+          <form action={changeAdminPasswordAction} className="mt-5 space-y-4">
+            <div>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300" htmlFor="current">
+                Current Password
+              </label>
+              <input
+                id="current"
+                name="current"
+                type="password"
+                required
+                autoComplete="current-password"
+                className={input}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300" htmlFor="password">
+                  New Password
+                </label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  className={input}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300" htmlFor="confirm">
+                  Confirm New Password
+                </label>
+                <input
+                  id="confirm"
+                  name="confirm"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  className={input}
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-gradient-to-r from-rose-500 to-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
+            >
+              Update Password
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-slate-100 pt-6 dark:border-slate-800">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Two-Factor Authentication</h3>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {adminUser?.totpSecret ? "✓ 2FA enabled — har login par authenticator code chahiye" : "Abhi enabled nahi — strongly recommended"}
+            </p>
+            <div className="mt-3">
+              <TotpSetup hasTotp={!!adminUser?.totpSecret} />
+            </div>
+          </div>
+        </section>
       </div>
+
+
 
       {/* Student Login / OTP Delivery */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:col-span-2">

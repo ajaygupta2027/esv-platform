@@ -7,6 +7,8 @@ declare module "next-auth" {
       role: Role;
       name?: string | null;
       email?: string | null;
+      franchiseId?: string;
+      studentId?: string;
     };
   }
   interface User {

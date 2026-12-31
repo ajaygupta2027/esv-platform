@@ -1,72 +1,84 @@
 "use server";
 
+import { signIn } from "./auth";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/infra/db";
-import { signIn, signOut } from "./auth";
-import { loginSchema } from "./schemas";
-import { rateLimit, clientIp } from "@/lib/infra/ratelimit";
 
-export type AuthFormState = { error?: string } | null;
-
-function resolveDashboardPath(role: string | null | undefined): string {
-  switch (role) {
-    case "PARTNER":
-    case "FRANCHISE":
-    case "FRANCHISE_ADMIN":
-      return "/partner";
-    case "STUDENT":
-      return "/student";
-    default:
-      return "/admin";
-  }
-}
+export type LoginState = {
+  error?: string;
+  needsTotp?: boolean;
+} | null;
 
 export async function loginAction(
-  _prev: AuthFormState,
+  prevState: LoginState,
   formData: FormData
-): Promise<AuthFormState> {
-  const raw = {
-    email: String(formData.get("email") ?? "").trim(),
-    password: String(formData.get("password") ?? ""),
-  };
+): Promise<LoginState> {
+  const email = formData.get("email") as string | null;
+  const password = formData.get("password") as string | null;
+  const totpCode = formData.get("totpCode") as string | null;
 
-  const ip = await clientIp();
-  if (!(await rateLimit(`rl:login:${ip}`, 5, 600))) {
-    return { error: "Bahut saari koshish — 10 minute baad try karein." };
+  if (!email || !password) {
+    return { error: "Email aur password dono zaroori hain." };
   }
-
-  const parsed = loginSchema.safeParse(raw);
-  if (!parsed.success || !("email" in parsed.data)) {
-    return { error: "Enter a valid email address and password." };
-  }
-
-  const email = parsed.data.email.toLowerCase();
-  const password = parsed.data.password;
 
   try {
-    await signIn("credentials", {
+    // Pehle user ko fetch karo taaki 2FA check kar sakein
+    const user = await db.user.findUnique({
+      where: { email: email.toLowerCase() },
+      select: { totpSecret: true },
+    });
+
+    // Agar user ka 2FA enabled hai aur totpCode nahi hai
+    if (user?.totpSecret && !totpCode) {
+      return {
+        needsTotp: true,
+        error: "2FA code zaroori hai.",
+      };
+    }
+
+    // Sign in attempt
+    const result = await signIn("credentials", {
       email,
       password,
+      totpCode: totpCode || undefined,
       redirect: false,
     });
-  } catch (e) {
-    if (e instanceof AuthError) {
-      return { error: "Invalid email or password." };
+
+    if (result?.error) {
+      return { error: "Email ya password galat hai." };
     }
-    throw e;
+
+    // Successful login - role based redirect
+    const updatedUser = await db.user.findUnique({
+      where: { email: email.toLowerCase() },
+      select: { role: true },
+    });
+
+    if (!updatedUser) {
+      return { error: "User nahi mila." };
+    }
+
+    const role = updatedUser.role;
+    if (role === "SUPER_ADMIN" || role === "ADMIN") {
+      redirect("/admin");
+    } else if (role === "FRANCHISE") {
+      redirect("/partner");
+    } else if (role === "STUDENT") {
+      redirect("/student");
+    } else {
+      redirect("/");
+    }
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return { error: "Authentication failed. Please try again." };
+    }
+    throw error;
   }
-
-  const user = await db.user.findUnique({
-    where: { email },
-    select: { role: true },
-  });
-
-  redirect(resolveDashboardPath(user?.role));
 }
 
-export async function signOutAction(): Promise<void> {
+export async function signOutAction() {
+  "use server";
+  const { signOut } = await import("./auth");
   await signOut({ redirectTo: "/login" });
 }
-
-export type LoginState = AuthFormState;
