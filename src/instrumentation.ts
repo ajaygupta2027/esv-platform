@@ -1,6 +1,3 @@
-import { startOutboxWorker } from "@/workers/outbox-processor";
-import { scheduleCrons, startCronWorker } from "@/workers/reconcile";
-
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === "nodejs") await import("../sentry.server.config");
   if (process.env.NEXT_RUNTIME === "edge") await import("../sentry.edge.config");
@@ -10,6 +7,11 @@ export async function register(): Promise<void> {
   const g = globalThis as unknown as { __esvWorkersStarted?: boolean };
   if (g.__esvWorkersStarted) return;
   g.__esvWorkersStarted = true;
+
+  const [{ startOutboxWorker }, { scheduleCrons, startCronWorker }] = await Promise.all([
+    import("@/workers/outbox-processor"),
+    import("@/workers/reconcile"),
+  ]);
 
   startOutboxWorker();
   startCronWorker();

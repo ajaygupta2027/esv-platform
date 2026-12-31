@@ -1,5 +1,4 @@
 // workers/handlers/franchise-approved.ts
-import { randomBytes } from "node:crypto";
 import QRCode from "qrcode";
 import { db } from "@/lib/infra/db";
 import { env } from "@/lib/env";
@@ -12,6 +11,22 @@ import {
 
 const HEAD_OFFICE =
   "Head Office: Gandhinagar, Ambikapur, Surguja (C.G.) 497001";
+
+function generateVerifyCode(byteLength = 9): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "")
+    .toUpperCase();
+}
 
 export async function handleFranchiseApproved(
   payload: Record<string, unknown>
@@ -42,7 +57,7 @@ export async function handleFranchiseApproved(
 
   const year = new Date().getFullYear();
   const serial = formatSerial("ESV/FR", year, await nextSerial(`AFF-${year}`));
-  const verifyCode = randomBytes(9).toString("base64url").toUpperCase();
+  const verifyCode = generateVerifyCode(9);
   const verifyUrl = `${env.APP_URL}/verify/${verifyCode}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
     margin: 0,

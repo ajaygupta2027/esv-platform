@@ -11,14 +11,17 @@ import {
   ArrowRight,
   SlidersHorizontal,
   Lock,
+  Smartphone,
 } from "lucide-react";
 import { getPriceConfig } from "@/modules/settings/service";
 import {
   updatePriceAction,
   updatePlatformSettingsAction,
+  updateOtpChannelAction
 } from "@/modules/settings/admin.actions";
 import { isStorageConfigured } from "@/lib/infra/storage";
 import { Banner } from "@/components/admin/bits";
+import { db } from "@/lib/infra/db";
 
 type Props = { searchParams: Promise<{ ok?: string; error?: string }> };
 
@@ -26,6 +29,8 @@ export default async function AdminSettingsPage({ searchParams }: Props) {
   const sp = await searchParams;
   const priceConfig = await getPriceConfig();
   const storageOk = isStorageConfigured();
+  const otpChannelRow = await db.appSetting.findUnique({ where: { key: "STUDENT_OTP_CHANNEL" } });
+  const otpChannel: "email" | "whatsapp" = otpChannelRow?.value === "whatsapp" ? "whatsapp" : "email";
 
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -249,6 +254,80 @@ export default async function AdminSettingsPage({ searchParams }: Props) {
           </form>
         </section>
       </div>
+
+      {/* Student Login / OTP Delivery */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:col-span-2">
+        <div className="flex items-center gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
+            <Smartphone className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Student Login / OTP Delivery
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Current active channel:{" "}
+              <span className="font-mono font-semibold uppercase text-slate-800 dark:text-slate-200">
+                {otpChannel}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <form action={updateOtpChannelAction} className="mt-5 space-y-4">
+          <fieldset>
+            <legend className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Primary delivery channel
+            </legend>
+            <div className="mt-2 space-y-2">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 transition hover:border-amber-300 dark:border-slate-800 dark:bg-slate-800/60">
+                <input
+                  type="radio"
+                  name="channel"
+                  value="email"
+                  defaultChecked={otpChannel === "email"}
+                  className="mt-1 accent-amber-500"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">Email (recommended)</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Zero regulatory dependency. Students ke registered email par OTP jata hai. Agar email nahi hai to fallback chain WhatsApp try karta hai.
+                  </p>
+                </div>
+              </label>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 transition hover:border-amber-300 dark:border-slate-800 dark:bg-slate-800/60">
+                <input
+                  type="radio"
+                  name="channel"
+                  value="whatsapp"
+                  defaultChecked={otpChannel === "whatsapp"}
+                  className="mt-1 accent-amber-500"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">WhatsApp Business</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Meta portfolio verify hone ke baad Notifications console me template ID map karna padega. Usse pehle yahan select karne par bhi system gracefully email par fallback karega — login kabhi block nahi hoga.
+                  </p>
+                </div>
+              </label>
+            </div>
+          </fieldset>
+
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+            <p className="font-semibold">SMS OTP permanently disabled hai (DLT registration required nahi)</p>
+            <p className="mt-1">
+              Chain hamesha Email → WhatsApp try karti hai. Agar student ke paas email nahi hai aur WhatsApp bhi configure nahi, to clear message dikhta hai: "Centre se apna email add karwayein."
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-105"
+          >
+            Save OTP Channel
+          </button>
+        </form>
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Integrations Status */}

@@ -38,7 +38,7 @@ export async function getWalletSummary(franchiseId: string) {
   return { wallet, transactions };
 }
 
-async function applyCredit(
+export async function applyCredit(
   tx: Prisma.TransactionClient,
   wallet: Wallet,
   amountPaise: number,

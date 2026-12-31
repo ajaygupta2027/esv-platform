@@ -8,11 +8,16 @@ import {
   Award,
   ExternalLink,
 } from "lucide-react";
+import { db } from "@/lib/infra/db";
 import { getFranchiseDetail } from "@/modules/franchise/service";
 import { publicUrl } from "@/lib/infra/storage";
+import { env } from "@/lib/env";
 import { Banner, StatusBadge } from "@/components/admin/bits";
 import { ConfirmForm } from "@/components/admin/confirm-form";
 import { setFranchiseFrozenAction } from "@/modules/franchise/admin.actions";
+import { manualCreditAction } from "@/modules/payment/admin.actions";
+
+const METHODS = ["UPI", "CASH", "NEFT", "IMPS"] as const;
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -27,6 +32,9 @@ export default async function FranchiseDetail({ params, searchParams }: Props) {
 
   const affCert = fr.affiliationCert;
   const affPdfUrl = affCert?.pdfKey ? publicUrl(affCert.pdfKey) : null;
+
+  const input =
+    "mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white";
 
   return (
     <div className="space-y-6">
@@ -47,6 +55,7 @@ export default async function FranchiseDetail({ params, searchParams }: Props) {
       <Banner ok={sp.ok} error={sp.error} />
 
       <div className="grid gap-6 lg:grid-cols-3">
+        {/* Wallet card */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center gap-2 text-slate-900 dark:text-white">
             <Wallet className="h-4 w-4 text-amber-500" />
@@ -90,83 +99,192 @@ export default async function FranchiseDetail({ params, searchParams }: Props) {
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2 text-slate-900 dark:text-white">
-            <BarChart3 className="h-4 w-4 text-indigo-500" />
-            <h2 className="text-base font-bold">Activity Counts</h2>
+        {/* Counts + affiliation cert */}
+        <section className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-2 text-slate-900 dark:text-white">
+              <BarChart3 className="h-4 w-4 text-indigo-500" />
+              <h2 className="text-base font-bold">Activity Counts</h2>
+            </div>
+            <ul className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-300">
+              <li className="flex justify-between">
+                <span>Students</span>
+                <span className="font-mono font-semibold">
+                  {fr._count.students}
+                </span>
+              </li>
+              <li className="flex justify-between">
+                <span>Enrollments</span>
+                <span className="font-mono font-semibold">
+                  {fr._count.enrollments}
+                </span>
+              </li>
+              <li className="flex justify-between">
+                <span>Certificates</span>
+                <span className="font-mono font-semibold">
+                  {fr._count.certificates}
+                </span>
+              </li>
+            </ul>
+            <p className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              Owner: {fr.ownerName} ·{" "}
+              <span className="font-mono">{fr.ownerPhone}</span>
+            </p>
           </div>
-          <ul className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-300">
-            <li className="flex justify-between">
-              <span>Students</span>
-              <span className="font-mono font-semibold">
-                {fr._count.students}
-              </span>
-            </li>
-            <li className="flex justify-between">
-              <span>Enrollments</span>
-              <span className="font-mono font-semibold">
-                {fr._count.enrollments}
-              </span>
-            </li>
-            <li className="flex justify-between">
-              <span>Certificates</span>
-              <span className="font-mono font-semibold">
-                {fr._count.certificates}
-              </span>
-            </li>
-          </ul>
-          <p className="mt-5 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-            Owner: {fr.ownerName} ·{" "}
-            <span className="font-mono">{fr.ownerPhone}</span>
-          </p>
+
+          {affCert && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-center gap-2">
+                <Award className="h-4 w-4 text-amber-500" />
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Affiliation Certificate
+                </h2>
+              </div>
+              <p className="mt-2 font-mono text-xs text-slate-600 dark:text-slate-300">
+                {affCert.serial}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3 text-xs">
+                {affPdfUrl && (
+                  <a
+                    className="underline text-indigo-600 dark:text-amber-400"
+                    href={affPdfUrl}
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    PDF
+                  </a>
+                )}
+                <Link
+                  className="underline text-indigo-600 dark:text-amber-400"
+                  href={`/verify/${affCert.verifyCode}`}
+                >
+                  Verify page
+                </Link>
+              </div>
+            </div>
+          )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2 text-slate-900 dark:text-white">
-            <ShieldAlert className="h-4 w-4 text-rose-500" />
-            <h2 className="text-base font-bold">Centre Controls</h2>
-          </div>
-          {fr.status === "APPROVED" ? (
-            <ConfirmForm
-              message="Suspend this centre? Its wallet will be frozen immediately."
-              action={setFranchiseFrozenAction}
-              className="mt-4"
-            >
-              <input type="hidden" name="id" value={fr.id} />
-              <input type="hidden" name="freeze" value="1" />
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-500"
+        {/* Control + Manual credit */}
+        <section className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-2 text-slate-900 dark:text-white">
+              <ShieldAlert className="h-4 w-4 text-rose-500" />
+              <h2 className="text-base font-bold">Centre Controls</h2>
+            </div>
+            {fr.status === "APPROVED" ? (
+              <ConfirmForm
+                message="Suspend this centre? Its wallet will be frozen immediately."
+                action={setFranchiseFrozenAction}
+                className="mt-4"
               >
-                Suspend Centre
-              </button>
-            </ConfirmForm>
-          ) : fr.status === "SUSPENDED" ? (
-            <ConfirmForm
-              message="Reactivate this centre and unfreeze its wallet?"
-              action={setFranchiseFrozenAction}
-              className="mt-4"
-            >
-              <input type="hidden" name="id" value={fr.id} />
-              <input type="hidden" name="freeze" value="0" />
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500"
+                <input type="hidden" name="id" value={fr.id} />
+                <input type="hidden" name="freeze" value="1" />
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-500"
+                >
+                  Suspend Centre
+                </button>
+              </ConfirmForm>
+            ) : fr.status === "SUSPENDED" ? (
+              <ConfirmForm
+                message="Reactivate this centre and unfreeze its wallet?"
+                action={setFranchiseFrozenAction}
+                className="mt-4"
               >
-                Reactivate Centre
-              </button>
-            </ConfirmForm>
-          ) : (
-            <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
-              Controls apply only to approved or suspended centres.
+                <input type="hidden" name="id" value={fr.id} />
+                <input type="hidden" name="freeze" value="0" />
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500"
+                >
+                  Reactivate Centre
+                </button>
+              </ConfirmForm>
+            ) : (
+              <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+                Controls apply only to approved or suspended centres.
+              </p>
+            )}
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              Suspension requires Super Admin privileges.
             </p>
-          )}
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-            Suspension requires Super Admin privileges.
-          </p>
+          </div>
+
+          {/* Manual credit form */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              Offline payment add karein (UPI/Cash/Bank)
+            </h2>
+            <form action={manualCreditAction} className="mt-3 grid gap-3 sm:grid-cols-2">
+              <input type="hidden" name="franchiseId" value={fr.id} />
+              <div>
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Amount (₹)
+                </label>
+                <input
+                  name="rupees"
+                  type="number"
+                  min={100}
+                  max={200000}
+                  required
+                  className={input}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Method
+                </label>
+                <select name="method" className={input}>
+                  {METHODS.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  UTR / ref no.
+                </label>
+                <input
+                  name="utr"
+                  placeholder="CASH ke liye optional"
+                  className={input}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Paid on
+                </label>
+                <input name="paidOn" type="date" className={input} />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Note
+                </label>
+                <input
+                  name="note"
+                  placeholder="Optional context"
+                  className={input}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:brightness-105"
+                >
+                  Wallet credit karein
+                </button>
+              </div>
+            </form>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              Ledger me refType MANUAL dikhega; receipt notification partner ko chala jayega.
+            </p>
+          </div>
         </section>
       </div>
 
+      {/* Affiliation cert section */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">

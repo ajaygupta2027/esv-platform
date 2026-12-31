@@ -8,15 +8,19 @@ export default async function PartnerWalletPage() {
   const session = await auth();
   const user = session?.user?.id
     ? await db.user.findUnique({
-        where: { id: session.user.id },
-        select: { email: true, phone: true, franchiseId: true },
-      })
+      where: { id: session.user.id },
+      select: { email: true, phone: true, franchiseId: true },
+    })
     : null;
 
   const summary = user?.franchiseId
     ? await getWalletSummary(user.franchiseId)
     : null;
   const price = await getPriceConfig();
+
+  const upi = await db.appSetting.findUnique({ where: { key: "ADMIN_UPI_ID" } });
+  const bank = await db.appSetting.findUnique({ where: { key: "ADMIN_BANK_DETAILS" } });
+  const note = await db.appSetting.findUnique({ where: { key: "OFFLINE_PAYMENT_NOTE" } });
 
   if (!summary) {
     return (
@@ -40,13 +44,27 @@ export default async function PartnerWalletPage() {
             </p>
           </div>
           <p className="text-xs text-slate-300">
-            {summary.wallet.isFrozen
-              ? "Frozen — recharge blocked"
-              : "Active"}{" "}
+            {summary.wallet.isFrozen ? "Frozen — recharge blocked" : "Active"}{" "}
             · Certificate fee: ₹
             {((price?.valuePaise ?? 0) / 100).toLocaleString("en-IN")}
           </p>
         </div>
+      </div>
+
+      {/* Offline payment info card */}
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm dark:border-slate-700 dark:bg-slate-900">
+        <p className="font-semibold text-slate-900 dark:text-white">
+          Offline payment (UPI / Cash / Bank transfer)
+        </p>
+        <p className="mt-2 text-slate-700 dark:text-slate-300">
+          UPI: <b className="font-mono">{upi?.value ?? "—"}</b>
+        </p>
+        <p className="mt-1 text-slate-700 dark:text-slate-300">
+          {bank?.value ?? "Bank details contact support se lein"}
+        </p>
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          {note?.value ?? ""}
+        </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.35fr]">
@@ -79,15 +97,19 @@ export default async function PartnerWalletPage() {
                       {new Date(t.createdAt).toLocaleDateString("en-IN")}
                     </td>
                     <td
-                      className={`px-4 py-3 text-xs font-semibold ${
-                        t.type === "CREDIT"
+                      className={`px-4 py-3 text-xs font-semibold ${t.type === "CREDIT"
                           ? "text-emerald-600 dark:text-emerald-400"
                           : t.type === "REVERSAL"
                             ? "text-amber-600 dark:text-amber-400"
                             : "text-slate-900 dark:text-white"
-                      }`}
+                        }`}
                     >
                       {t.type}
+                      {t.refType === "MANUAL" && (
+                        <span className="ml-1 text-[10px] text-slate-500 dark:text-slate-400">
+                          · offline
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-300">
                       {t.refId.slice(0, 14)}...

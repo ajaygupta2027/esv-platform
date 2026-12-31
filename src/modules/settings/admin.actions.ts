@@ -126,3 +126,29 @@ export async function updatePlatformSettingsAction(formData: FormData) {
   revalidatePath("/admin/settings");
   redirect("/admin/settings?ok=settings-saved");
 }
+
+
+const OTP_CHANNELS = ["email", "whatsapp"] as const;
+
+export async function updateOtpChannelAction(formData: FormData) {
+  try {
+    const { userId } = await requireRoles("SUPER_ADMIN", "ADMIN");
+    const channel = String(formData.get("channel") ?? "");
+    if (!(OTP_CHANNELS as readonly string[]).includes(channel)) {
+      throw new Error("Galat channel selected.");
+    }
+
+    await db.appSetting.upsert({
+      where: { key: "STUDENT_OTP_CHANNEL" },
+      update: { value: channel },
+      create: { key: "STUDENT_OTP_CHANNEL", value: channel },
+    });
+
+    await logAudit(userId, "settings.otp_channel", "AppSetting", "STUDENT_OTP_CHANNEL", { channel });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Save fail hua.";
+    redirect(`/admin/settings?error=${encodeURIComponent(msg)}`);
+  }
+  revalidatePath("/admin/settings");
+  redirect("/admin/settings?ok=otp-channel-saved");
+}

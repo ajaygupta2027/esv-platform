@@ -90,6 +90,7 @@ export async function buildRecipe(
           amount: rupees(p.amountPaise),
           balance: rupees(p.balancePaise),
           rzpPaymentId: String(p.rzpPaymentId ?? ""),
+          method: String(p.method ?? "online (Razorpay)"),
         },
       };
     }
