@@ -84,32 +84,38 @@ model User {
 }
 
 model Franchise {
-  id                String              @id @default(cuid())
-  code              String?             @unique
-  instituteName     String
-  ownerName         String
-  ownerEmail        String
-  ownerPhone        String
-  address           String
-  city              String
-  state             String
-  status            FranchiseStatus     @default(SUBMITTED)
-  reviewNote        String?
-  docs              Json                @default("[]")
-  wallet            Wallet?
-  affiliationCertId String?             @unique
-  affiliationCert   Certificate?        @relation("AffiliationCert", fields: [affiliationCertId], references: [id])
-  users             User[]
-  students          Student[]
-  enrollments       Enrollment[]
-  certificates      Certificate[]       @relation("FranchiseCerts")
+  id                 String              @id @default(cuid())
+  code               String?             @unique
+  instituteName      String
+  ownerName          String
+  ownerEmail         String
+  ownerPhone         String
+  address            String
+  city               String
+  state              String
+  status             FranchiseStatus     @default(SUBMITTED)
+  reviewNote         String?
+  docs               Json                @default("[]")
+  wallet             Wallet?
+  affiliationCertId  String?             @unique
+  affiliationCert    Certificate?        @relation("AffiliationCert", fields: [affiliationCertId], references: [id])
+  users              User[]
+  students           Student[]
+  enrollments        Enrollment[]
+  certificates       Certificate[]       @relation("FranchiseCerts")
   paymentIntimations PaymentIntimation[]
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
-  applicationNo     String?             @unique
+  renewalInvoices    RenewalInvoice[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  applicationNo      String?             @unique
+  renewalDueAt       DateTime?
+  renewalStatus      String              @default("CURRENT") // CURRENT | DUE | GRACE | LAPSED
+  affiliationValidFrom DateTime?
+  affiliationValidTo   DateTime?
 
   @@index([status])
 }
+
 
 
 model Wallet {
@@ -156,31 +162,86 @@ model Payment {
   @@index([status])
 }
 
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  imageKey    String?  // R2 public bucket
+  icon        String?  // emoji or lucide icon name
+  order       Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  subCategories SubCategory[]
+  courses     Course[]
+}
+
+model SubCategory {
+  id          String   @id @default(cuid())
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name        String
+  slug        String   @unique
+  description String?
+  imageKey    String?
+  order       Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  courses     Course[]
+
+  @@unique([categoryId, slug])
+  @@index([categoryId])
+}
+
 model Course {
   id             String       @id @default(cuid())
+  subCategoryId  String?
+  subCategory    SubCategory? @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
+  categoryId     String?
+  category       Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   slug           String       @unique
   title          String
-  category       String
+  description    String?
   durationMonths Int
   active         Boolean      @default(true)
+  // Fee components (paise me)
+  admissionFeePaise  Int @default(0)
+  certificateFeePaise Int @default(0)
+  bagsFeePaise       Int @default(0)
+  penFeePaise        Int @default(0)
+  diaryFeePaise      Int @default(0)
+  otherFeePaise      Int @default(0)
+  otherFeeLabel      String?  // "Other" ka label
+  // Computed total (denormalized for quick reads)
+  totalFeePaise      Int @default(0)
   enrollments    Enrollment[]
-  createdAt      DateTime     @default(now())
+  createdAt      DateTime @default(now())
 }
 
 model Student {
-  id          String       @id @default(cuid())
-  franchiseId String
-  franchise   Franchise    @relation(fields: [franchiseId], references: [id])
-  name        String
-  fatherName  String?
-  phone       String?
-  email       String?
-  dob         DateTime?
-  gender      String?
-  photoKey    String?
-  user        User?
-  enrollments Enrollment[]
-  createdAt   DateTime     @default(now())
+  id            String       @id @default(cuid())
+  franchiseId   String
+  franchise     Franchise    @relation(fields: [franchiseId], references: [id])
+  name          String
+  fatherName    String?
+  motherName    String?
+  phone         String?
+  email         String?
+  dob           DateTime?
+  gender        String?      // MALE / FEMALE / OTHER
+  photoKey      String?
+  address       String?
+  city          String?
+  state         String?
+  pincode       String?
+  aadharLast4   String?      // last 4 digits only
+  qualification String?      // 10th / 12th / Graduate / etc
+  educationNote String?
+  documentsJson Json         @default("[]")  // [{name, key, type}]
+  isEnabled     Boolean      @default(true)  // BUG FIX: default true
+  user          User?
+  enrollments   Enrollment[]
+  createdAt     DateTime     @default(now())
 
   @@index([franchiseId])
 }
@@ -194,6 +255,7 @@ model Enrollment {
   course         Course           @relation(fields: [courseId], references: [id])
   franchiseId    String
   franchise      Franchise        @relation(fields: [franchiseId], references: [id])
+  session        String?          // e.g., "2026-JAN", "2026-JUL"
   status         EnrollmentStatus @default(ENROLLED)
   grade          String?
   durationMonths Int
@@ -201,6 +263,7 @@ model Enrollment {
   createdAt      DateTime         @default(now())
 
   @@index([franchiseId, status])
+  @@index([session])
 }
 
 model Certificate {
@@ -371,6 +434,26 @@ model PaymentIntimation {
   approvedBy    String?
   approvedAt    DateTime?
   paymentId     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([franchiseId, status])
+}
+
+
+// Renewal system:
+model RenewalInvoice {
+  id            String   @id @default(cuid())
+  franchiseId   String
+  franchise     Franchise @relation(fields: [franchiseId], references: [id])
+  amountPaise   Int
+  status        String   // PENDING | PAID | EXPIRED | CANCELLED
+  paymentId     String?  @unique
+  paymentMethod String?  // RAZORPAY | UPI | NEFT | IMPS | CASH
+  validFrom     DateTime
+  validUntil    DateTime
+  approvedBy    String?
+  approvedAt    DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 

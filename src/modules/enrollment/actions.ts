@@ -6,6 +6,7 @@ import { db } from "@/lib/infra/db";
 import { logAudit } from "@/lib/infra/audit";
 import { requireRoles } from "@/modules/auth/guard";
 import { enrollmentSchema } from "./schemas";
+import { isStorageConfigured, putPublicObject, putPrivateObject } from "@/lib/infra/storage";
 
 const CSV_MAX_ROWS = 200;
 
@@ -63,59 +64,111 @@ async function myFranchiseId(): Promise<string> {
 
 export async function createEnrollmentAction(formData: FormData) {
   try {
-    const franchiseId = await myFranchiseId();
-    const parsed = enrollmentSchema.safeParse(Object.fromEntries(formData));
-    if (!parsed.success) {
-      throw new Error(
-        parsed.error.issues[0]?.message ?? "Please check the enrollment form.",
-      );
+    const { userId } = await requireRoles("FRANCHISE");
+    const me = await db.user.findUnique({ where: { id: userId }, select: { franchiseId: true } });
+    if (!me?.franchiseId) throw new Error("Aapka centre link nahi hai.");
+
+    const franchiseId = me.franchiseId; // non-null guarantee
+
+    // Parse multi-section form data
+    const studentName = String(formData.get("studentName") ?? "").trim();
+    const fatherName = String(formData.get("fatherName") ?? "").trim();
+    const motherName = String(formData.get("motherName") ?? "").trim();
+    const phone = String(formData.get("phone") ?? "").trim();
+    const email = String(formData.get("email") ?? "").trim();
+    const dob = String(formData.get("dob") || "");
+    const gender = String(formData.get("gender") || "");
+    const address = String(formData.get("address") ?? "").trim();
+    const city = String(formData.get("city") ?? "").trim();
+    const state = String(formData.get("state") ?? "").trim();
+    const pincode = String(formData.get("pincode") ?? "").trim();
+    const qualification = String(formData.get("qualification") ?? "").trim();
+    const educationNote = String(formData.get("educationNote") ?? "").trim();
+    const courseSlug = String(formData.get("courseSlug") ?? "").trim();
+    const session = String(formData.get("session") ?? "").trim();
+    const grade = String(formData.get("grade") ?? "").trim();
+
+    // File uploads
+    let photoKey: string | null = null;
+    const documents: { name: string; key: string }[] = [];
+
+    const photo = formData.get("photo");
+    if (photo instanceof File && photo.size > 0) {
+      if (!isStorageConfigured()) throw new Error("Storage configure nahi hai.");
+      if (photo.size > 2 * 1024 * 1024) throw new Error("Photo 2MB se chhoti honi chahiye.");
+      const ext = photo.name.split(".").pop() || "jpg";
+      photoKey = `students/${me.franchiseId}/${Date.now()}-photo.${ext}`;
+      await putPublicObject(photoKey, Buffer.from(await photo.arrayBuffer()), photo.type);
     }
 
-    const course = await db.course.findUnique({
-      where: { slug: parsed.data.courseSlug },
+    const docFiles = formData.getAll("documents") as File[];
+    for (const doc of docFiles) {
+      if (doc instanceof File && doc.size > 0) {
+        if (doc.size > 5 * 1024 * 1024) throw new Error(`${doc.name} 5MB se bada hai.`);
+        const ext = doc.name.split(".").pop() || "pdf";
+        const key = `student-docs/${me.franchiseId}/${Date.now()}-${doc.name.replace(/[^\w.-]+/g, "_")}`;
+        await putPrivateObject(key, Buffer.from(await doc.arrayBuffer()), doc.type);
+        documents.push({ name: doc.name, key });
+      }
+    }
+
+    // Validations
+    if (studentName.length < 3) throw new Error("Student name kam se kam 3 characters ka hona chahiye.");
+    if (!phone || !/^[6-9]\d{9}$/.test(phone)) throw new Error("Valid 10-digit mobile number chahiye.");
+    if (!courseSlug) throw new Error("Course select karein.");
+    if (!session) throw new Error("Session select karein.");
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Email galat hai.");
+
+    const course = await db.course.findUnique({ where: { slug: courseSlug } });
+    if (!course || !course.active) throw new Error("Course active nahi hai.");
+
+    // Phone uniqueness within franchise
+    const phoneClash = await db.student.findFirst({
+      where: { franchiseId: me.franchiseId, phone },
+      select: { id: true, name: true },
     });
-    if (!course || !course.active) {
-      throw new Error("Select an active course from the catalog.");
-    }
-
-    const phone = parsed.data.phone ? normalizePhone(parsed.data.phone) : null;
-    const email = parsed.data.email ? parsed.data.email.trim().toLowerCase() : null;
-    if (phone && !/^[6-9]\d{9}$/.test(phone)) {
-      throw new Error("Enter a valid 10-digit Indian mobile number.");
-    }
-
-    await assertNoStaffCollision(phone, email);
+    if (phoneClash) throw new Error(`Ye phone "${phoneClash.name}" se already registered hai.`);
 
     await db.$transaction(async (tx) => {
       const student = await tx.student.create({
         data: {
-          franchiseId,
-          name: parsed.data.studentName,
-          fatherName: parsed.data.fatherName || null,
+          franchiseId,  // ✅ ab string hai, null nahi
+          name: studentName,
+          fatherName: fatherName || null,
+          motherName: motherName || null,
           phone,
-          email,
+          email: email || null,
+          dob: dob ? new Date(dob) : null,
+          gender: gender || null,
+          address: address || null,
+          city: city || null,
+          state: state || null,
+          pincode: pincode || null,
+          qualification: qualification || null,
+          educationNote: educationNote || null,
+          photoKey,
+          documentsJson: documents,
+          isEnabled: true,  // ✅ BUG FIX: immediately enabled
         },
       });
       await tx.enrollment.create({
         data: {
           studentId: student.id,
           courseId: course.id,
-          franchiseId,
-          grade: parsed.data.grade || null,
-          durationMonths: parsed.data.durationMonths ?? course.durationMonths,
+          franchiseId,  // ✅
+          session: session || null,
+          grade: grade || null,
+          durationMonths: course.durationMonths,
+          status: "ENROLLED",
         },
       });
     });
-
-    revalidatePath("/partner/students");
-    revalidatePath("/partner/certificates");
-    redirect("/partner/students?ok=created");
   } catch (e) {
-    if (isNextRedirect(e)) throw e;
-    const msg =
-      e instanceof Error ? e.message : "Unable to save enrollment.";
+    const msg = e instanceof Error ? e.message : "Enrollment save nahi hui.";
     redirect(`/partner/students/new?error=${encodeURIComponent(msg)}`);
   }
+  revalidatePath("/partner/students");
+  redirect("/partner/students?ok=created");
 }
 
 export async function importEnrollmentsAction(formData: FormData) {

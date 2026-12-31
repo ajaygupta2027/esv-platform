@@ -2,6 +2,7 @@
 import { getPriceConfig, getPriceHistory } from "@/modules/settings/service";
 import { updatePriceAction } from "@/modules/settings/admin.actions";
 import { Banner } from "@/components/admin/bits";
+import { db } from "@/lib/infra/db";
 
 type Props = { searchParams: Promise<{ ok?: string; error?: string }> };
 
@@ -11,6 +12,19 @@ export default async function PricingPage({ searchParams }: Props) {
     getPriceConfig(),
     getPriceHistory(),
   ]);
+
+  const categoriesWithCourses = await db.category.findMany({
+    where: { active: true },
+    include: {
+      subCategories: {
+        where: { active: true },
+        include: { courses: { where: { active: true }, orderBy: { title: "asc" } } },
+        orderBy: { order: "asc" },
+      },
+    },
+    orderBy: { order: "asc" },
+  });
+
   const input =
     "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white";
   const tomorrow = new Date();
@@ -128,6 +142,29 @@ export default async function PricingPage({ searchParams }: Props) {
             </table>
           </div>
         </section>
+
+        <h2 className="mt-10 font-semibold text-navy-900">Category-wise Fee Breakdown</h2>
+        <div className="mt-3 overflow-x-auto rounded-xl border border-navy-900/10 bg-white">
+          <table className="w-full text-sm">
+            <thead className="bg-paper text-left text-xs uppercase tracking-wider text-navy-700/70">
+              <tr><th className="px-4 py-2">Category</th><th className="px-4 py-2">Sub-Category</th><th className="px-4 py-2">Course</th><th className="px-4 py-2 text-right">Total</th></tr>
+            </thead>
+            <tbody>
+              {categoriesWithCourses.map((cat) =>
+                cat.subCategories.map((sub) =>
+                  sub.courses.map((c) => (
+                    <tr key={c.id} className="border-t border-navy-900/5">
+                      <td className="px-4 py-2 font-semibold">{cat.name}</td>
+                      <td className="px-4 py-2">{sub.name}</td>
+                      <td className="px-4 py-2">{c.title}</td>
+                      <td className="px-4 py-2 text-right font-mono">₹{(c.totalFeePaise / 100).toLocaleString("en-IN")}</td>
+                    </tr>
+                  ))
+                )
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

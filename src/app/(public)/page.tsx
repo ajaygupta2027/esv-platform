@@ -41,7 +41,19 @@ export default async function HomePage() {
     }),
   ]);
 
-  const categories = [...new Set(courses.map((c) => c.category))];
+  const categories = await db.category.findMany({
+  where: { active: true },
+  include: {
+    subCategories: {
+      where: { active: true },
+      include: {
+        courses: { where: { active: true } },
+      },
+      orderBy: { order: "asc" },
+    },
+  },
+  orderBy: { order: "asc" },
+});
 
   return (
     <>
@@ -132,14 +144,11 @@ export default async function HomePage() {
           </h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {categories.map((cat) => (
-              <Link
-                key={cat}
-                href={`/courses?cat=${cat}`}
-                className="rounded-xl border border-navy-900/10 bg-paper p-5 transition hover:border-gold-500/60 hover:shadow-md"
-              >
-                <p className="font-semibold text-navy-900">{cat}</p>
+              <Link key={cat.id} href={`/courses?cat=${cat.slug}`}
+                className="rounded-xl border border-navy-900/10 bg-paper p-5 transition hover:border-gold-500/60 hover:shadow-md">
+                <p className="font-semibold text-navy-900">{cat.name}</p>
                 <p className="mt-1 text-sm text-navy-700/70">
-                  {courses.filter((c) => c.category === cat).length} courses
+                  {cat.subCategories.reduce((acc, s) => acc + s.courses.length, 0)} courses
                 </p>
               </Link>
             ))}

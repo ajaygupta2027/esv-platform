@@ -394,3 +394,46 @@ export async function removeFranchiseUserAction(formData: FormData) {
   revalidatePath(`/admin/franchises/${franchiseId}/users`);
   redirect(`/admin/franchises/${franchiseId}/users?ok=user-removed`);
 }
+
+
+export async function approveRenewalAction(formData: FormData) {
+  const invoiceId = String(formData.get("invoiceId"));
+  try {
+    const { userId } = await requireRoles("SUPER_ADMIN", "ADMIN");
+    const invoice = await db.renewalInvoice.findUnique({
+      where: { id: invoiceId },
+      include: { franchise: { select: { id: true, code: true, ownerEmail: true, ownerName: true, instituteName: true } } },
+    });
+    if (!invoice || invoice.status !== "PENDING") throw new Error("Invoice nahi mila ya already processed.");
+
+    const validityDays = Number((await db.appSetting.findUnique({ where: { key: "AFFILIATION_VALIDITY_DAYS" } }))?.value ?? 365);
+    const newValidTo = new Date();
+    newValidTo.setDate(newValidTo.getDate() + validityDays);
+
+    await db.$transaction(async (tx) => {
+      await tx.renewalInvoice.update({
+        where: { id: invoice.id },
+        data: { status: "PAID", approvedBy: userId, approvedAt: new Date() },
+      });
+      await tx.franchise.update({
+        where: { id: invoice.franchiseId },
+        data: {
+          renewalStatus: "CURRENT",
+          renewalDueAt: newValidTo,
+          affiliationValidTo: newValidTo,
+        },
+      });
+    });
+
+    await logAudit(userId, "renewal.approved", "RenewalInvoice", invoiceId, {
+      franchiseId: invoice.franchiseId, validUntil: newValidTo,
+    });
+    await emit("renewal.approved", { franchiseId: invoice.franchiseId, validUntil: newValidTo.toISOString() });
+  } catch (e) {
+    if (e instanceof UnauthorizedError) throw e;
+    const msg = e instanceof Error ? e.message : "Renewal approve nahi hua.";
+    redirect(`/admin/renewals?error=${encodeURIComponent(msg)}`);
+  }
+  revalidatePath("/admin/renewals");
+  redirect("/admin/renewals?ok=approved");
+}

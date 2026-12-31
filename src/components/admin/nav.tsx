@@ -8,6 +8,7 @@ const LINKS = [
   ["/admin", "Dashboard"],
   ["/admin/applications", "Applications"],
   ["/admin/franchises", "Franchises"],
+  ["/admin/categories", "Categories"],
   ["/admin/courses", "Courses"],
   ["/admin/accreditations", "Accreditations"],
   ["/admin/pricing", "Pricing"],

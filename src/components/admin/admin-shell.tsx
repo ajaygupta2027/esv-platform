@@ -21,6 +21,8 @@ import {
   PanelLeftOpen,
   ChevronRight,
   Bell,
+  BookAIcon,
+  Wallet2Icon,
 } from "lucide-react";
 import { signOutAction } from "@/modules/auth/actions";
 import { ThemeToggle } from "./theme-provider";
@@ -48,9 +50,11 @@ const NAV_GROUPS: readonly NavGroup[] = [
   {
     label: "Catalog & Trust",
     items: [
+      { href: "/admin/categories", label: "Categories", icon: BookAIcon },
       { href: "/admin/courses", label: "Courses", icon: BookOpen },
       { href: "/admin/accreditations", label: "Accreditations", icon: Award },
       { href: "/admin/pricing", label: "Pricing", icon: IndianRupee },
+      { href: "/admin/renewals", label: "Renewals", icon: Wallet2Icon },
     ],
   },
   {

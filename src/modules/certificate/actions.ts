@@ -140,7 +140,7 @@ export async function issueCertificateAction(formData: FormData) {
           },
           courseSnapshot: {
             title: enrollment.course.title,
-            category: enrollment.course.category,
+            category: enrollment.course.categoryId ?? null,
             durationMonths: enrollment.durationMonths,
             grade: enrollment.grade,
           },

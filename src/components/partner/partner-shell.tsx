@@ -17,6 +17,7 @@ import {
   ChevronRight,
   Settings,
   Wallet2Icon,
+  IndianRupeeIcon,
 } from "lucide-react";
 import { signOutAction } from "@/modules/auth/actions";
 import { ThemeToggle } from "@/components/admin/theme-provider";
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { href: "/partner/students", label: "Students", icon: Users },
   { href: "/partner/certificates", label: "Certificates", icon: Award },
   { href: "/partner/wallet/intimate", label: "Intimate Payment", icon: Wallet2Icon},
+  { href: "/partner/renewal", label: "Renewal", icon: IndianRupeeIcon},
   { href: "/partner/notifications", label: "Notifications", icon: Bell },
   { href: "/partner/settings", label: "Settings", icon: Settings},
 ] as const;

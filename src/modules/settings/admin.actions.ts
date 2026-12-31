@@ -152,3 +152,25 @@ export async function updateOtpChannelAction(formData: FormData) {
   revalidatePath("/admin/settings");
   redirect("/admin/settings?ok=otp-channel-saved");
 }
+
+
+export async function updateRenewalSettingsAction(formData: FormData) {
+  try {
+    const { userId } = await requireRoles("SUPER_ADMIN");
+    const settings = [
+      ["AFFILIATION_INITIAL_FEE", String(Math.round(Number(formData.get("initialFee")) * 100))],
+      ["AFFILIATION_RENEWAL_FEE", String(Math.round(Number(formData.get("renewalFee")) * 100))],
+      ["AFFILIATION_VALIDITY_DAYS", String(formData.get("validityDays") ?? "365")],
+      ["GRACE_PERIOD_DAYS", String(formData.get("graceDays") ?? "15")],
+    ] as const;
+    for (const [key, value] of settings) {
+      await db.appSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+    }
+    await logAudit(userId, "settings.renewal_updated", "AppSetting", "renewal");
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Settings save fail.";
+    redirect(`/admin/settings?error=${encodeURIComponent(msg)}`);
+  }
+  revalidatePath("/admin/settings");
+  redirect("/admin/settings?ok=renewal-saved");
+}
