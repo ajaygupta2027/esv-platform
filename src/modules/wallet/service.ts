@@ -1,5 +1,6 @@
 import type { Prisma, Wallet, WalletTransaction } from "@prisma/client";
 import { db } from "@/lib/infra/db";
+import { isTestFranchise } from "@/lib/infra/test-node";
 
 export class WalletConflictError extends Error {
   constructor() {
@@ -46,11 +47,17 @@ export async function applyCredit(
   refId: string,
   meta?: Prisma.InputJsonValue
 ): Promise<WalletTransaction> {
+
+  const isTest = await isTestFranchise(wallet.franchiseId);
+  const testMeta = isTest ? { test: true } : {};
+
+
   const newBalance = wallet.balancePaise + amountPaise;
   const updated = await tx.wallet.updateMany({
     where: { id: wallet.id, version: wallet.version },
     data: { balancePaise: newBalance, version: wallet.version + 1 },
   });
+
   if (updated.count === 0) throw new WalletConflictError();
   return tx.walletTransaction.create({
     data: {
@@ -60,7 +67,7 @@ export async function applyCredit(
       balanceAfterPaise: newBalance,
       refType,
       refId,
-      meta,
+      meta: { ...testMeta, ...(meta as object ?? {}) },
     },
   });
 }
@@ -163,6 +170,10 @@ export async function applyDebit(
   refId: string,
   meta?: Prisma.InputJsonValue
 ) {
+  const isTest = await isTestFranchise(wallet.franchiseId);
+  const testMeta = isTest ? { test: true } : {};
+
+
   if (wallet.isFrozen) {
     throw new Error(
       "Wallet is frozen. Issue certificates after the centre is reactivated."
@@ -187,7 +198,7 @@ export async function applyDebit(
       balanceAfterPaise: newBalance,
       refType,
       refId,
-      meta,
+      meta: { ...testMeta, ...(meta as object ?? {}) },
     },
   });
 }

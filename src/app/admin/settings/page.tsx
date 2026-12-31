@@ -14,12 +14,15 @@ import {
   Smartphone,
   KeyRound,
   RefreshCw,
+  AlertTriangle,
 } from "lucide-react";
 import { getPriceConfig } from "@/modules/settings/service";
 import {
   updatePriceAction,
   updatePlatformSettingsAction,
-  updateOtpChannelAction
+  updateOtpChannelAction,
+  updateFeeSettingsAction,
+  updateTestModeAction,  // ← YE ADD KARO
 } from "@/modules/settings/admin.actions";
 import { isStorageConfigured } from "@/lib/infra/storage";
 import { Banner } from "@/components/admin/bits";
@@ -28,6 +31,7 @@ import { auth } from "@/modules/auth/auth";
 import { changeAdminPasswordAction } from "@/modules/admin/security.actions";
 import { TotpSetup } from "@/components/auth/totp-setup";
 import { updateRenewalSettingsAction } from "@/modules/settings/admin.actions";
+import { Gift } from "lucide-react";
 
 type Props = { searchParams: Promise<{ ok?: string; error?: string }> };
 
@@ -44,18 +48,28 @@ export default async function AdminSettingsPage({ searchParams }: Props) {
   const otpChannelRow = await db.appSetting.findUnique({ where: { key: "STUDENT_OTP_CHANNEL" } });
   const otpChannel: "email" | "whatsapp" = otpChannelRow?.value === "whatsapp" ? "whatsapp" : "email";
 
-  const initialFee = await db.appSetting.findUnique({ where: { key: "AFFILIATION_INITIAL_FEE" } });
-  const renewalFee = await db.appSetting.findUnique({ where: { key: "AFFILIATION_RENEWAL_FEE" } });
   const validityDays = await db.appSetting.findUnique({ where: { key: "AFFILIATION_VALIDITY_DAYS" } });
   const graceDays = await db.appSetting.findUnique({ where: { key: "GRACE_PERIOD_DAYS" } });
+  const offerEnabled = (await db.appSetting.findUnique({ where: { key: "OFFER_ENABLED" } }))?.value === "true";
+  const offerTitle = (await db.appSetting.findUnique({ where: { key: "OFFER_TITLE" } }))?.value ?? "";
+  const offerDesc = (await db.appSetting.findUnique({ where: { key: "OFFER_DESCRIPTION" } }))?.value ?? "";
+  const offerBonus = Number((await db.appSetting.findUnique({ where: { key: "OFFER_WALLET_BONUS_PAISE" } }))?.value ?? 0) / 100;
+  const offerValidUntil = (await db.appSetting.findUnique({ where: { key: "OFFER_VALID_UNTIL" } }))?.value ?? "";
+  const initialFee = Number((await db.appSetting.findUnique({ where: { key: "INITIAL_FEE_DISPLAY" } }))?.value ?? 1999);
+  const renewalFee = Number((await db.appSetting.findUnique({ where: { key: "RENEWAL_FEE_DISPLAY" } }))?.value ?? 999);
+
+  const testModeOn = (await db.appSetting.findUnique({ where: { key: "TEST_MODE_ENABLED" } }))?.value === "true";
+const testAdminEmail = (await db.appSetting.findUnique({ where: { key: "TEST_ADMIN_EMAIL" } }))?.value ?? "vikrambarman1207@gmail.com";
+const testFranchiseEmail = (await db.appSetting.findUnique({ where: { key: "TEST_FRANCHISE_EMAIL" } }))?.value ?? "vikram98263@gmail.com";
+
 
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
 
   const input =
     "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white";
-  
-  const label = "text-xs font-semibold text-slate-700 dark:text-slate-300";  
+
+  const label = "text-xs font-semibold text-slate-700 dark:text-slate-300";
 
   const integrations = [
     { name: "PostgreSQL Database", ok: true, note: "Connected via Prisma" },
@@ -432,38 +446,141 @@ export default async function AdminSettingsPage({ searchParams }: Props) {
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white">
+            <Gift className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Franchise Fee & Offers</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Public page par dikhega + approval ke time apply hoga</p>
+          </div>
+        </div>
+
+        <form action={updateFeeSettingsAction} className="mt-5 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={label}>Initial Fee (₹)</label>
+              <input name="initialFee" type="number" defaultValue={initialFee} className={input} />
+            </div>
+            <div>
+              <label className={label}>Renewal Fee (₹)</label>
+              <input name="renewalFee" type="number" defaultValue={renewalFee} className={input} />
+            </div>
+          </div>
+
+          <div className="rounded-xl border-2 border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-950/20">
+            <label className="flex items-center gap-2 text-sm font-bold text-amber-900 dark:text-amber-200">
+              <input type="checkbox" name="offerEnabled" defaultChecked={offerEnabled} className="accent-amber-500" />
+              Enable Current Offer
+            </label>
+
+            <div className="mt-3 space-y-3">
+              <div>
+                <label className={label}>Offer Title</label>
+                <input name="offerTitle" defaultValue={offerTitle} placeholder="e.g. Diwali Special 2026" className={input} />
+              </div>
+              <div>
+                <label className={label}>Offer Description</label>
+                <textarea name="offerDesc" rows={2} defaultValue={offerDesc} placeholder="Apply now and get ₹500 wallet credit free" className={input} />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={label}>Wallet Bonus (₹)</label>
+                  <input name="offerBonus" type="number" defaultValue={offerBonus} className={input} />
+                </div>
+                <div>
+                  <label className={label}>Valid Until</label>
+                  <input name="offerValidUntil" type="date" defaultValue={offerValidUntil} className={input} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:brightness-105">
+            Save Fee & Offer Settings
+          </button>
+        </form>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white">
             <RefreshCw className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">Franchise Renewal Settings</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Initial aur renewal fees configure karein</p>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">Renewal Policy</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Validity duration aur grace period</p>
           </div>
         </div>
         <form action={updateRenewalSettingsAction} className="mt-5 grid gap-4 sm:grid-cols-2">
           <div>
-            <label className={label}>Initial Fee (₹) — 1st year</label>
-            <input name="initialFee" type="number" defaultValue={initialFee ? Number(initialFee.value) / 100 : 1999} className={input} />
-          </div>
-          <div>
-            <label className={label}>Renewal Fee (₹) — subsequent years</label>
-            <input name="renewalFee" type="number" defaultValue={renewalFee ? Number(renewalFee.value) / 100 : 999} className={input} />
-          </div>
-          <div>
-            <label className={label}>Validity (days)</label>
+            <label className={label}>Validity Period (days)</label>
             <input name="validityDays" type="number" defaultValue={validityDays ? Number(validityDays.value) : 365} className={input} />
+            <p className="mt-1 text-[11px] text-slate-500">Franchise approval ke baad kitne din valid rahega</p>
           </div>
           <div>
             <label className={label}>Grace Period (days)</label>
             <input name="graceDays" type="number" defaultValue={graceDays ? Number(graceDays.value) : 15} className={input} />
+            <p className="mt-1 text-[11px] text-slate-500">Expiry ke baad kitne din tak renewal allowed</p>
           </div>
           <div className="sm:col-span-2">
             <button className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-5 py-2.5 text-sm font-bold text-white hover:brightness-110">
-              Save Renewal Settings
+              Save Renewal Policy
             </button>
           </div>
         </form>
       </section>
+
+      <section className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-6 dark:border-amber-500/30 dark:bg-amber-950/20">
+  <div className="flex items-center gap-3 border-b border-amber-200 pb-4 dark:border-amber-500/30">
+    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white">
+      <AlertTriangle className="h-5 w-5" />
+    </div>
+    <div>
+      <h2 className="text-base font-bold text-amber-900 dark:text-amber-100">Test Mode Configuration</h2>
+      <p className="text-xs text-amber-800 dark:text-amber-300">
+        Testing ke liye — production revenue ko protect karta hai
+      </p>
+    </div>
+  </div>
+
+  <form action={updateTestModeAction} className="mt-5 space-y-4">
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-white p-4 dark:border-amber-500/30 dark:bg-slate-900">
+      <input type="checkbox" name="testModeEnabled" defaultChecked={testModeOn} className="mt-1 accent-amber-500" />
+      <div>
+        <p className="text-sm font-bold text-amber-900 dark:text-amber-100">Enable Test Mode</p>
+        <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+          ON = Razorpay calls skip, test transactions virtual, reports me test data exclude.
+          <br />OFF = Production mode — saari transactions real.
+        </p>
+      </div>
+    </label>
+
+    <div className="rounded-xl bg-white p-4 dark:bg-slate-900">
+      <p className="text-xs font-bold text-slate-700 dark:text-slate-300">Test Credentials (read-only)</p>
+      <dl className="mt-2 space-y-1 text-xs">
+        <div className="flex justify-between">
+          <dt className="text-slate-600 dark:text-slate-400">Test Admin:</dt>
+          <dd className="font-mono text-slate-900 dark:text-white">{testAdminEmail}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-slate-600 dark:text-slate-400">Test Franchise:</dt>
+          <dd className="font-mono text-slate-900 dark:text-white">{testFranchiseEmail}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-slate-600 dark:text-slate-400">Test Student Phone:</dt>
+          <dd className="font-mono text-slate-900 dark:text-white">9999999999</dd>
+        </div>
+      </dl>
+      <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-400">
+        ⚠️ Password change karne ke liye test account se login karke "Change Password" use karein.
+      </p>
+    </div>
+
+    <button type="submit" className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:brightness-105">
+      {testModeOn ? "Disable Test Mode (Go Live)" : "Enable Test Mode"}
+    </button>
+  </form>
+</section>
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Integrations Status */}

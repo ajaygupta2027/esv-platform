@@ -20,6 +20,7 @@ export async function listApplications(status?: FranchiseStatus, page = 1) {
         state: true,
         status: true,
         createdAt: true,
+        isTestAccount: true,  // ← YE ADD KARO
       },
     }),
     db.franchise.count({ where }),

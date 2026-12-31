@@ -174,3 +174,50 @@ export async function updateRenewalSettingsAction(formData: FormData) {
   revalidatePath("/admin/settings");
   redirect("/admin/settings?ok=renewal-saved");
 }
+
+export async function updateFeeSettingsAction(formData: FormData) {
+  try {
+    const { userId } = await requireRoles("SUPER_ADMIN");
+    const settings = [
+      ["INITIAL_FEE_DISPLAY", String(Math.round(Number(formData.get("initialFee"))))],
+      ["RENEWAL_FEE_DISPLAY", String(Math.round(Number(formData.get("renewalFee"))))],
+      ["OFFER_ENABLED", formData.get("offerEnabled") === "on" ? "true" : "false"],
+      ["OFFER_TITLE", String(formData.get("offerTitle") ?? "")],
+      ["OFFER_DESCRIPTION", String(formData.get("offerDesc") ?? "")],
+      ["OFFER_WALLET_BONUS_PAISE", String(Math.round(Number(formData.get("offerBonus") ?? 0) * 100))],
+      ["OFFER_VALID_UNTIL", String(formData.get("offerValidUntil") ?? "")],
+    ] as const;
+
+    for (const [key, value] of settings) {
+      await db.appSetting.upsert({ where: { key }, update: { value }, create: { key, value } });
+    }
+    await logAudit(userId, "settings.fee_updated", "AppSetting", "fee_settings");
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Settings save fail.";
+    redirect(`/admin/settings?error=${encodeURIComponent(msg)}`);
+  }
+  revalidatePath("/admin/settings");
+  redirect("/admin/settings?ok=fee-saved");
+}
+
+
+export async function updateTestModeAction(formData: FormData) {
+  try {
+    const { userId } = await requireRoles("SUPER_ADMIN");
+    const enabled = formData.get("testModeEnabled") === "on";
+
+    await db.appSetting.upsert({
+      where: { key: "TEST_MODE_ENABLED" },
+      update: { value: enabled ? "true" : "false" },
+      create: { key: "TEST_MODE_ENABLED", value: enabled ? "true" : "false" },
+    });
+
+    await logAudit(userId, "settings.test_mode", "AppSetting", "TEST_MODE_ENABLED", { enabled });
+
+    revalidatePath("/admin/settings");
+    redirect(`/admin/settings?ok=${enabled ? "test-mode-on" : "test-mode-off"}`);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "Test mode update fail.";
+    redirect(`/admin/settings?error=${encodeURIComponent(msg)}`);
+  }
+}

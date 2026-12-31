@@ -12,7 +12,6 @@ import { requireRoles } from "@/modules/auth/guard";
 import { emit } from "@/modules/notification/service";
 import { putPublicObject, publicUrl } from "@/lib/infra/storage";
 import { applyDebit, applyReversal } from "@/modules/wallet/service";
-import { getActivePrice } from "@/modules/settings/service";
 import { renderStudentCertPdf } from "./render";
 import type { CertRenderData } from "./types";
 
@@ -21,20 +20,16 @@ const HEAD_OFFICE =
 
 export async function issueCertificateAction(formData: FormData) {
   const enrollmentId = String(formData.get("enrollmentId"));
-
   try {
     const { userId } = await requireRoles("FRANCHISE");
-    const me = await db.user.findUnique({
-      where: { id: userId },
-      select: { franchiseId: true },
-    });
+    const me = await db.user.findUnique({ where: { id: userId }, select: { franchiseId: true } });
     const year = new Date().getFullYear();
 
     const enrollment = await db.enrollment.findUnique({
       where: { id: enrollmentId },
       include: {
         student: true,
-        course: true,
+        course: { include: { category: true } },
         certificate: { select: { id: true } },
         franchise: {
           select: {
@@ -44,38 +39,30 @@ export async function issueCertificateAction(formData: FormData) {
             ownerName: true,
             status: true,
             wallet: true,
+            registeredCategories: true,
           },
         },
       },
     });
+    if (!enrollment || enrollment.franchiseId !== me?.franchiseId) throw new Error("Enrollment nahi mili.");
+    if (enrollment.certificate) throw new Error("Is enrollment ka certificate pehle hi issue ho chuka hai.");
+    if (enrollment.franchise.status !== "APPROVED") throw new Error("Centre approved status me nahi hai.");
 
-    if (!enrollment || enrollment.franchiseId !== me?.franchiseId) {
-      throw new Error("Enrollment not found.");
-    }
-    if (enrollment.certificate) {
-      throw new Error("A certificate has already been issued for this enrollment.");
-    }
-    if (enrollment.franchise.status !== "APPROVED") {
-      throw new Error("Centre is not in APPROVED status.");
+    const registeredCats = Array.isArray(enrollment.franchise.registeredCategories)
+      ? (enrollment.franchise.registeredCategories as string[])
+      : [];
+    if (enrollment.course.categoryId && !registeredCats.includes(enrollment.course.categoryId)) {
+      throw new Error(`Aapka centre "${enrollment.course.category?.name}" category ke liye registered nahi hai.`);
     }
 
-    const price = await getActivePrice();
-    if (!price) {
-      throw new Error("Active certificate price is missing. Contact HQ.");
-    }
+    const courseFeePaise = enrollment.course.totalFeePaise;
+    if (courseFeePaise <= 0) throw new Error("Is course ki fee set nahi hai.");
 
     const serial = formatSerial("ESV", year, await nextSerial(`CERT-${year}`));
-    const enrollmentNo = formatSerial(
-      "ESV/ENR",
-      year,
-      await nextSerial(`ENR-${year}`)
-    );
+    const enrollmentNo = formatSerial("ESV/ENR", year, await nextSerial(`ENR-${year}`));
     const verifyCode = randomBytes(9).toString("base64url").toUpperCase();
     const verifyUrl = `${env.APP_URL}/verify/${verifyCode}`;
-    const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
-      margin: 0,
-      width: 320,
-    });
+    const qrDataUrl = await QRCode.toDataURL(verifyUrl, { margin: 0, width: 320 });
 
     const badges = (
       await db.accreditation.findMany({
@@ -84,14 +71,6 @@ export async function issueCertificateAction(formData: FormData) {
         select: { name: true, logoKey: true },
       })
     ).map((b) => ({ name: b.name, logoUrl: publicUrl(b.logoKey) }));
-
-    const signers = [
-      {
-        name: enrollment.franchise.ownerName,
-        title: "Center Co-ordinator",
-      },
-      { name: "Mr. Ajay Kumar Gupta", title: "Chief Executive Officer" },
-    ];
 
     const data: CertRenderData = {
       serial,
@@ -107,25 +86,22 @@ export async function issueCertificateAction(formData: FormData) {
       verifyUrl,
       qrDataUrl,
       badges,
-      signers,
+      signers: [
+        { name: enrollment.franchise.ownerName, title: "Center Co-ordinator" },
+        { name: "Mr. Ajay Kumar Gupta", title: "Chief Executive Officer" },
+      ],
       headOffice: HEAD_OFFICE,
     };
 
-    const walletId = enrollment.franchise.wallet?.id;
-    if (!walletId) throw new Error("Centre wallet not found.");
-
-    // TX1: atomic debit + certificate row (pdfKey null) + enrollment update
     const certificateId = await db.$transaction(async (tx) => {
-      const freshWallet = await tx.wallet.findUnique({
-        where: { id: walletId },
+      const freshWallet = await tx.wallet.findUnique({ where: { id: enrollment.franchise.wallet!.id } });
+      if (!freshWallet) throw new Error("Wallet nahi mila.");
+      await applyDebit(tx, freshWallet, courseFeePaise, "CERTIFICATE", enrollmentId, {
+        courseId: enrollment.courseId,
+        courseTitle: enrollment.course.title,
+        categoryName: enrollment.course.category?.name,
+        feePaise: courseFeePaise,
       });
-      if (!freshWallet) throw new Error("Centre wallet not found.");
-
-      await applyDebit(tx, freshWallet, price.valuePaise, "CERTIFICATE", enrollmentId, {
-        serial,
-        pricePaise: price.valuePaise,
-      });
-
       const cert = await tx.certificate.create({
         data: {
           kind: "STUDENT",
@@ -140,42 +116,37 @@ export async function issueCertificateAction(formData: FormData) {
           },
           courseSnapshot: {
             title: enrollment.course.title,
-            category: enrollment.course.categoryId ?? null,
+            categoryName: enrollment.course.category?.name,
             durationMonths: enrollment.durationMonths,
             grade: enrollment.grade,
+            totalFeePaise: courseFeePaise,
           },
           franchiseId: enrollment.franchiseId,
           franchiseCode: enrollment.franchise.code ?? "NA",
           badgesSnapshot: badges,
-          signerSnapshot: signers,
+          signerSnapshot: data.signers,
           templateVersion: "v1",
           verifyCode,
           pdfKey: null,
           enrollmentId: enrollment.id,
         },
       });
-
       await tx.enrollment.update({
         where: { id: enrollment.id },
         data: { enrollmentNo, status: "COMPLETED" },
       });
-
       return cert.id;
     });
 
-    // Render + upload outside TX1; compensate on failure
     try {
       const pdfBuf = await renderStudentCertPdf(data);
       const key = `certs/${year}/${verifyCode}.pdf`;
       await putPublicObject(key, pdfBuf, "application/pdf");
-      await db.certificate.update({
-        where: { id: certificateId },
-        data: { pdfKey: key },
-      });
+      await db.certificate.update({ where: { id: certificateId }, data: { pdfKey: key } });
     } catch (renderErr) {
       console.error("[cert] render/upload failed, reversing:", renderErr);
       await db.$transaction(async (tx) => {
-        await applyReversal(tx, walletId, price.valuePaise, enrollmentId, {
+        await applyReversal(tx, enrollment.franchise.wallet!.id, courseFeePaise, enrollmentId, {
           serial,
           reason: "pdf-failed",
         });
@@ -185,14 +156,10 @@ export async function issueCertificateAction(formData: FormData) {
           data: { status: "ENROLLED", enrollmentNo: null },
         });
       });
-      throw new Error(
-        "Certificate PDF generation or upload failed. The wallet fee has been reversed; please try again."
-      );
+      throw new Error("PDF generate/upload fail hua — wallet amount reverse kar diya gaya.");
     }
 
-    await logAudit(userId, "certificate.issued", "Certificate", certificateId, {
-      serial,
-    });
+    await logAudit(userId, "certificate.issued", "Certificate", certificateId, { serial, courseFeePaise });
     await emit("certificate.issued", {
       certificateId,
       serial,
@@ -202,12 +169,9 @@ export async function issueCertificateAction(formData: FormData) {
       studentEmail: enrollment.student.email,
     });
   } catch (e) {
-    const msg =
-      e instanceof Error ? e.message : "Unable to issue certificate.";
+    const msg = e instanceof Error ? e.message : "Certificate issue nahi hua.";
     redirect(`/partner/certificates?error=${encodeURIComponent(msg)}`);
   }
-
   revalidatePath("/partner/certificates");
-  revalidatePath("/partner/wallet");
   redirect("/partner/certificates?ok=issued");
 }

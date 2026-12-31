@@ -161,6 +161,32 @@ export async function buildRecipe(
         },
       };
 
+    case "course.price.updated": {
+      const franchises = await db.franchise.findMany({
+        where: { status: { in: ["APPROVED", "SUSPENDED"] } },
+        select: { id: true, ownerEmail: true, ownerPhone: true, instituteName: true, code: true },
+      });
+      const audiences: Audience[] = [];
+      const userIds: string[] = [];
+      for (const f of franchises) {
+        audiences.push({ email: f.ownerEmail, phone: f.ownerPhone });
+        userIds.push(...(await franchiseUserIds(f.id)));
+      }
+      if (userIds.length > 0) audiences.push({ userIds });
+
+      const courses = (p.updatedCourses as Array<{ title: string; oldPrice: number; newPrice: number }>) ?? [];
+      const courseList = courses.map((c) => `• ${c.title}: ₹${c.oldPrice} → ₹${c.newPrice}`).join("\n");
+
+      return {
+        audiences,
+        vars: {
+          categoryName: String(p.categoryName ?? ""),
+          courseList,
+          note: String(p.note ?? ""),
+          changedBy: String(p.changedBy ?? ""),
+        },
+      };
+    }
     default:
       return null;
   }

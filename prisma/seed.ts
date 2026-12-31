@@ -7,7 +7,7 @@ const ACCREDITATIONS = [
   { key: "ISO_9001_2015", name: "ISO 9001:2015 Certified", logoKey: "accreditations/iso-9001.svg", order: 1 },
   { key: "ISO_21001", name: "ISO 21001 Certified", logoKey: "accreditations/iso-21001.svg", order: 2 },
   { key: "MSME_UDYAM", name: "MSME Registered (Udyam)", logoKey: "accreditations/msme.svg", order: 3 },
-  { key: "NGO_MMHSSS", name: "Maa Mahamaya Shivam Samaj Seva Samiti", logoKey: "accreditations/ngo.svg", order: 4 },
+  { key: "NGO_SWFSC", name: "Suseema Welfare Foundation Surguja Chhattisgarh", logoKey: "accreditations/ngo.svg", order: 4 },
   { key: "IAF", name: "IAF Accredited", logoKey: "accreditations/iaf.svg", order: 5 },
 ];
 
@@ -240,7 +240,7 @@ async function main() {
     await db.user.create({
       data: {
         role: "SUPER_ADMIN",
-        name: "Ajay Gupta",
+        name: "Ajay Kumar Gupta",
         email,
         passwordHash: await bcrypt.hash(password, 12),
       },
@@ -289,7 +289,7 @@ async function main() {
       { channel: "EMAIL", eventKey: "wallet.recharged", subject: "Wallet receipt — ₹{{amount}}", body: "{{instituteName}}\n₹{{amount}} wallet me credit hua.\nMethod: {{method}}\nBalance: ₹{{balance}}\nRef: {{rzpPaymentId}}" },
       { channel: "WHATSAPP", eventKey: "wallet.recharged", providerTemplateId: null, body: "{{instituteName}}: ₹{{amount}} wallet credit ({{method}}). Balance ₹{{balance}}." },
       { channel: "INAPP", eventKey: "wallet.recharged", subject: "Wallet recharge", body: "₹{{amount}} credit hua. Balance: ₹{{balance}}" },
-      { channel: "EMAIL", eventKey: "certificate.issued", subject: "Aapka certificate — {{serial}}", body: "Priya {{studentName}},\nCourse: {{courseTitle}}\nCertificate No: {{serial}}\nVerify link: {{verifyUrl}}\n\nPDF student portal me bhi available hai." },
+      { channel: "EMAIL", eventKey: "certificate.issued", subject: "Certificate issued — {{serial}}", body: "Namaste {{studentName}},\n\nCourse: {{courseTitle}}\nFee Paid: ₹{{courseFee}}\nCertificate No: {{serial}}\nVerify link: {{verifyUrl}}\n\nPDF student portal me bhi available hai.\n\n— EduSkillVision" },
       { channel: "WHATSAPP", eventKey: "certificate.issued", providerTemplateId: null, body: "Certificate issued: {{studentName}} – {{courseTitle}} ({{serial}}). Verify: {{verifyUrl}}" },
       { channel: "INAPP", eventKey: "certificate.issued", subject: "Naya certificate", body: "{{studentName}} ka certificate {{serial}} issue hua." },
       { channel: "EMAIL", eventKey: "price.updated", subject: "Certificate price update", body: "Certificate price ₹{{oldPrice}} se ₹{{newPrice}} ho raha hai.\nEffective: {{effectiveDate}}\n{{note}}\n\n— EduSkillVision" },
@@ -302,6 +302,9 @@ async function main() {
       { channel: "WHATSAPP", eventKey: "renewal.reminder", providerTemplateId: null, body: "{{instituteName}}: affiliation {{daysRemaining}} days me expire. Renew: https://eduskillvision.com/login" },
       { channel: "INAPP", eventKey: "renewal.reminder", subject: "Renewal Reminder", body: "{{daysRemaining}} days remaining for affiliation renewal." },
       { channel: "EMAIL", eventKey: "renewal.approved", subject: "Renewal approved — {{code}}", body: "{{instituteName}},\n\nAapka renewal approve ho gaya.\nNew valid until: {{validUntil}}\n\n— EduSkillVision" },
+      { channel: "EMAIL", eventKey: "course.price.updated", subject: "Course fees updated — {{categoryName}}", body: "Namaste,\n\nEduSkillVision ne {{categoryName}} category ke course fees update kiye hain:\n\n{{courseList}}\n\n{{note}}\n\n— EduSkillVision HQ" },
+      { channel: "WHATSAPP", eventKey: "course.price.updated", providerTemplateId: null, body: "{{categoryName}} course fees updated. Details: {{courseList}}" },
+      { channel: "INAPP", eventKey: "course.price.updated", subject: "Fee Update: {{categoryName}}", body: "{{categoryName}} category ke course fees revise hue hain." },
     ];
 
   for (const t of TEMPLATES) {
@@ -328,6 +331,13 @@ async function main() {
       "OFFLINE_PAYMENT_NOTE",
       "UPI/Bank transfer ke baad UTR/ref number admin ko call ya WhatsApp par batayein; credit 1 working din me hota hai.",
     ],
+    ["TEST_MODE_ENABLED", "true"],           // Global test mode toggle
+    ["TEST_ACCOUNT_PREFIX", "TEST"],         // Test franchise code prefix
+    ["TEST_ADMIN_EMAIL", "vikrambarman1207@gmail.com.com"],
+    ["TEST_ADMIN_PASSWORD", "Test@Vi2026"],
+    ["TEST_FRANCHISE_EMAIL", "vikram98263@gmail.com"],
+    ["TEST_FRANCHISE_PASSWORD", "Test@Franchise2026"],
+    ["TEST_STUDENT_PHONE", "9009087883"],
   ] as const) {
     await db.appSetting.upsert({ where: { key }, update: {}, create: { key, value } });
   }
@@ -431,7 +441,110 @@ async function main() {
 
   console.log("[seed] categories, subcategories, courses, renewal settings seeded.");
   console.log("[seed] done: accreditations, price config, notifications, settings, catalog all seeded.");
+
+
+  // === TEST ACCOUNTS ===
+  const testModeEnabled = (await db.appSetting.findUnique({ where: { key: "TEST_MODE_ENABLED" } }))?.value === "true";
+
+  if (testModeEnabled) {
+    // ✅ Fallback ke saath resolve karo — `string | undefined` ko `string` me convert
+    const testAdminEmail = process.env.TEST_ADMIN_EMAIL ?? "vikrambarman1207@gmail.com";
+    const testAdminPassword = process.env.TEST_ADMIN_PASSWORD ?? "Test@Vi2026";
+    const testFranchiseEmail = process.env.TEST_FRANCHISE_EMAIL ?? "vikram98263@gmail.com";
+    const testFranchisePassword = process.env.TEST_FRANCHISE_PASSWORD ?? "Test@Fran2026";
+    const testStudentPhone = process.env.TEST_STUDENT_PHONE ?? "9009087883";
+
+    // Test Admin
+    await db.user.upsert({
+      where: { email: testAdminEmail },
+      update: { isTestAccount: true },
+      create: {
+        role: "SUPER_ADMIN",
+        name: "Test Admin",
+        email: testAdminEmail,
+        passwordHash: await bcrypt.hash(testAdminPassword, 12),
+        isTestAccount: true,
+        isActive: true,
+      },
+    });
+
+    // Test Franchise
+    const testFranchiseCode = "TEST/2026/0001";
+    const testFranchise = await db.franchise.upsert({
+      where: { code: testFranchiseCode },
+      update: { isTestAccount: true },
+      create: {
+        code: testFranchiseCode,
+        instituteName: "Demo Computer Academy (Test)",
+        ownerName: "Test Owner",
+        ownerEmail: testFranchiseEmail,  // ✅ ab guaranteed string hai
+        ownerPhone: "9999999998",
+        address: "Test Address, Demo City",
+        city: "Demo City",
+        state: "Test State",
+        status: "APPROVED",
+        isTestAccount: true,
+        renewalStatus: "CURRENT",
+        renewalDueAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+        affiliationValidFrom: new Date(),
+        affiliationValidTo: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+        registeredCategories: [],
+      },
+    });
+
+    // Test Franchise Wallet
+    await db.wallet.upsert({
+      where: { franchiseId: testFranchise.id },
+      update: {},
+      create: {
+        franchiseId: testFranchise.id,
+        balancePaise: 1000000,
+        isFrozen: false,
+      },
+    });
+
+    // Test Franchise User
+    await db.user.upsert({
+      where: { email: testFranchiseEmail },
+      update: { isTestAccount: true },
+      create: {
+        role: "FRANCHISE",
+        name: "Test Franchise Owner",
+        email: testFranchiseEmail,
+        passwordHash: await bcrypt.hash(testFranchisePassword, 12),
+        franchiseId: testFranchise.id,
+        isTestAccount: true,
+        isActive: true,
+      },
+    });
+
+    // Test Student
+    const testStudent = await db.student.findFirst({ where: { phone: testStudentPhone } });
+    if (!testStudent) {
+      await db.student.create({
+        data: {
+          franchiseId: testFranchise.id,
+          name: "Test Student",
+          fatherName: "Test Father",
+          phone: testStudentPhone,
+          email: "teststudent@demo.com",
+          isTestAccount: true,
+        },
+      });
+    } else {
+      await db.student.update({
+        where: { id: testStudent.id },
+        data: { isTestAccount: true },
+      });
+    }
+
+    console.log("[seed] Test accounts created:");
+    console.log("  Admin:  ", testAdminEmail, "/", testAdminPassword);
+    console.log("  Franchise:", testFranchiseEmail, "/", testFranchisePassword);
+    console.log("  Student Phone:", testStudentPhone);
+  }
 }
+
 
 main()
   .catch((e) => {

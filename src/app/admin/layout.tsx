@@ -11,18 +11,22 @@ export default async function AdminLayout({
   const userId = session?.user?.id;
   const unreadNotifications = userId
     ? await db.appNotification.count({
-        where: { userId, readAt: null },
-      })
+      where: { userId, readAt: null },
+    })
     : 0;
 
+  const pendingRequests = await db.franchiseCategoryRequest.count({
+    where: { status: "PENDING" },
+  });
   return (
     <AdminShell
-      userName={session?.user?.name}
-      userEmail={session?.user?.email}
-      userRole={session?.user?.role}
-      unreadNotifications={unreadNotifications}
-    >
-      {children}
-    </AdminShell>
+    userName={session?.user?.name}
+    userEmail={session?.user?.email}
+    userRole={session?.user?.role}
+    unreadNotifications={unreadNotifications}
+    pendingCategoryRequests={pendingRequests}
+  >
+    {children}
+  </AdminShell>
   );
 }

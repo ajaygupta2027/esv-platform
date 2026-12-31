@@ -9,7 +9,7 @@ import { nextSerial, formatSerial } from "@/lib/serial";
 import { logAudit } from "@/lib/infra/audit";
 import { sendMail } from "@/lib/infra/mail";
 import { emit } from "@/modules/notification/service";
-import { createWallet, setFrozen } from "@/modules/wallet/service";
+import { applyCredit, createWallet, setFrozen } from "@/modules/wallet/service";
 import { requireRoles, UnauthorizedError } from "@/modules/auth/guard";
 
 function failUrl(id: string, e: unknown): string {
@@ -49,42 +49,46 @@ export async function approveApplicationAction(formData: FormData) {
     const tempPassword = randomBytes(9).toString("base64url");
     const passwordHash = await bcrypt.hash(tempPassword, 12);
 
+    // Payment fields
+    const paymentMethod = String(formData.get("paymentMethod") ?? "PENDING");
+    const utr = String(formData.get("utr") ?? "").trim();
+    const applyOffer = formData.get("applyOffer") === "on";
+
+    // Parse selectedCategories from formData (supports multiple inputs or JSON fallback)
+    const rawCats = formData.getAll("registeredCategories").map((v) => String(v).trim()).filter(Boolean);
+    const rawJson = String(formData.get("registeredCategoriesJson") ?? "").trim();
+    const parsedJson = rawJson ? (JSON.parse(rawJson) as string[]) : [];
+    const selectedCategories = rawCats.length > 0 ? rawCats : parsedJson;
+
+    // Validate payment if method selected
+    if (paymentMethod !== "PENDING" && paymentMethod !== "CASH" && utr.length < 4) {
+      throw new Error("UPI/NEFT/IMPS ke liye UTR/ref number zaroori hai.");
+    }
+
     await db.$transaction(async (tx) => {
       const fr = await tx.franchise.findUnique({ where: { id } });
       if (!fr) throw new Error("Application nahi mili.");
-
       if (!["SUBMITTED", "UNDER_REVIEW", "CHANGES_REQUESTED"].includes(fr.status)) {
         throw new Error("Ye application already decide ho chuki hai.");
       }
 
       const normalizedEmail = fr.ownerEmail.trim().toLowerCase();
-      if (!normalizedEmail) {
-        throw new Error("Owner email missing hai.");
+      const existingUser = await tx.user.findUnique({ where: { email: normalizedEmail } });
+
+      if (existingUser && existingUser.role === "FRANCHISE" && existingUser.franchiseId && existingUser.franchiseId !== id) {
+        throw new Error("Owner email kisi dusre centre se linked hai.");
       }
-
-      const existingUser = await tx.user.findUnique({
-        where: { email: normalizedEmail },
-      });
-
-      if (
-        existingUser &&
-        existingUser.role === "FRANCHISE" &&
-        existingUser.franchiseId &&
-        existingUser.franchiseId !== id
-      ) {
-        throw new Error(
-          "Owner email kisi dusre centre se linked hai — alag email use karein."
-        );
-      }
-
       if (existingUser && existingUser.role !== "FRANCHISE") {
-        throw new Error(
-          "Owner email par student/admin account hai — support se contact karein."
-        );
+        throw new Error("Owner email par student/admin account hai.");
       }
 
       const n = await nextSerial(`FR-${year}`, tx);
       const code = formatSerial("FR", year, n);
+
+      // Calculate validity dates
+      const validityDays = Number((await tx.appSetting.findUnique({ where: { key: "AFFILIATION_VALIDITY_DAYS" } }))?.value ?? 365);
+      const validFrom = new Date();
+      const validUntil = new Date(validFrom.getTime() + validityDays * 24 * 60 * 60 * 1000);
 
       await tx.franchise.update({
         where: { id },
@@ -93,6 +97,11 @@ export async function approveApplicationAction(formData: FormData) {
           code,
           ownerEmail: normalizedEmail,
           reviewNote: null,
+          renewalStatus: "CURRENT",
+          renewalDueAt: validUntil,
+          affiliationValidFrom: validFrom,
+          affiliationValidTo: validUntil,
+          registeredCategories: selectedCategories,
         },
       });
 
@@ -123,32 +132,69 @@ export async function approveApplicationAction(formData: FormData) {
           },
         });
       }
+
+      // Handle payment & wallet credit
+      if (paymentMethod !== "PENDING") {
+        const initialFeePaise = Number((await tx.appSetting.findUnique({ where: { key: "INITIAL_FEE_DISPLAY" } }))?.value ?? 1999) * 100;
+        const offerBonusPaise = applyOffer
+          ? Number((await tx.appSetting.findUnique({ where: { key: "OFFER_WALLET_BONUS_PAISE" } }))?.value ?? 0)
+          : 0;
+        const totalCreditPaise = initialFeePaise + offerBonusPaise;
+
+        const orderId = formatSerial("MAN", year, await nextSerial(`MAN-${year}`, tx));
+
+        await tx.payment.create({
+          data: {
+            walletId: (await tx.wallet.findUnique({ where: { franchiseId: id } }))!.id,
+            provider: "MANUAL",
+            orderId,
+            paymentId: utr || `CASH-${Date.now()}`,
+            amountPaise: initialFeePaise,
+            status: "CAPTURED",
+            webhookRaw: {
+              method: paymentMethod,
+              utr,
+              paidOn: new Date().toISOString(),
+              approvedBy: userId,
+              offerApplied: applyOffer,
+              offerBonusPaise,
+            },
+          },
+        });
+
+        const wallet = await tx.wallet.findUnique({ where: { franchiseId: id } });
+        if (wallet) {
+          await applyCredit(tx, wallet, totalCreditPaise, "MANUAL", orderId, {
+            method: paymentMethod,
+            utr,
+            initialFee: initialFeePaise,
+            offerBonus: offerBonusPaise,
+          });
+        }
+      }
     });
 
     const fr = await db.franchise.findUnique({
       where: { id },
-      select: {
-        code: true,
-        ownerEmail: true,
-        ownerName: true,
-        instituteName: true,
-      },
+      select: { code: true, ownerEmail: true, ownerName: true, instituteName: true },
     });
 
     await logAudit(userId, "franchise.approved", "Franchise", id, {
       code: fr?.code,
+      paymentMethod,
+      offerApplied: applyOffer,
     });
     await emit("franchise.approved", { franchiseId: id, code: fr?.code });
 
-    // TEMP invite mail — Phase 5 worker template-based bhejega (ADR-006)
     if (fr) {
       await sendMail(
         fr.ownerEmail,
         `EduSkillVision centre approval - ${fr.code}`,
         `<p>Namaste ${fr.ownerName},</p>
          <p><b>${fr.instituteName}</b> ab ESV affiliated centre hai. Centre code: <b>${fr.code}</b></p>
-         <p>Partner login: https://eduskillvision.com/login<br/>Email: ${fr.ownerEmail}<br/>Temporary password: <code style="white-space:nowrap">${tempPassword}</code></p>
-         <p>Pehle login par password badal lein. Wallet recharge karne ke baad certificates generate kar sakte hain.</p>`
+         <p>Partner login: https://eduskillvision.com/login<br/>Email: ${fr.ownerEmail}<br/>Temporary password: <code>${tempPassword}</code></p>
+         <p>Pehle login par password badal lein. Wallet recharge karne ke baad certificates generate kar sakte hain.</p>
+         ${applyOffer ? '<p><b>Offer Applied:</b> Aapke wallet me bonus credit add ho gaya hai.</p>' : ""}`,
       );
     }
   } catch (e) {
@@ -158,7 +204,6 @@ export async function approveApplicationAction(formData: FormData) {
 
   revalidatePath("/admin/applications");
   revalidatePath("/admin/franchises");
-  revalidatePath("/partner");
   redirect(`/admin/applications/${id}?ok=approved`);
 }
 
@@ -251,7 +296,6 @@ export async function setFranchiseFrozenAction(formData: FormData) {
   redirect(`/admin/franchises/${id}?ok=${freeze ? "suspended" : "reactivated"}`);
 }
 
-
 export async function updateFranchiseAction(formData: FormData) {
   const id = String(formData.get("id"));
   try {
@@ -300,7 +344,8 @@ export async function updateFranchiseAction(formData: FormData) {
     });
 
     await logAudit(userId, "franchise.updated", "Franchise", id, {
-      instituteName, ownerEmail,
+      instituteName,
+      ownerEmail,
     });
     await emit("franchise.updated", { franchiseId: id, instituteName });
   } catch (e) {
@@ -395,7 +440,6 @@ export async function removeFranchiseUserAction(formData: FormData) {
   redirect(`/admin/franchises/${franchiseId}/users?ok=user-removed`);
 }
 
-
 export async function approveRenewalAction(formData: FormData) {
   const invoiceId = String(formData.get("invoiceId"));
   try {
@@ -426,7 +470,8 @@ export async function approveRenewalAction(formData: FormData) {
     });
 
     await logAudit(userId, "renewal.approved", "RenewalInvoice", invoiceId, {
-      franchiseId: invoice.franchiseId, validUntil: newValidTo,
+      franchiseId: invoice.franchiseId,
+      validUntil: newValidTo,
     });
     await emit("renewal.approved", { franchiseId: invoice.franchiseId, validUntil: newValidTo.toISOString() });
   } catch (e) {
@@ -436,4 +481,98 @@ export async function approveRenewalAction(formData: FormData) {
   }
   revalidatePath("/admin/renewals");
   redirect("/admin/renewals?ok=approved");
+}
+
+export async function approveCategoryRequestAction(formData: FormData) {
+  const requestId = String(formData.get("requestId"));
+  try {
+    const { userId } = await requireRoles("SUPER_ADMIN", "ADMIN");
+
+    const request = await db.franchiseCategoryRequest.findUnique({
+      where: { id: requestId },
+      include: {
+        franchise: {
+          select: {
+            id: true,
+            code: true,
+            instituteName: true,
+            ownerEmail: true,
+            registeredCategories: true,
+            wallet: { select: { id: true, balancePaise: true } },
+          },
+        },
+        category: { select: { name: true } },
+      },
+    });
+
+    if (!request || request.status !== "PENDING") throw new Error("Request nahi mili ya already processed.");
+
+    await db.$transaction(async (tx) => {
+      // Deduct fee from wallet
+      const wallet = await tx.wallet.findUnique({ where: { id: request.franchise.wallet!.id } });
+      if (!wallet || wallet.balancePaise < request.feePaise) {
+        throw new Error("Wallet balance insufficient.");
+      }
+      await tx.wallet.update({
+        where: { id: wallet.id },
+        data: { balancePaise: { decrement: request.feePaise }, version: { increment: 1 } },
+      });
+      await tx.walletTransaction.create({
+        data: {
+          walletId: wallet.id,
+          type: "DEBIT",
+          amountPaise: request.feePaise,
+          balanceAfterPaise: wallet.balancePaise - request.feePaise,
+          refType: "CATEGORY_ADD",
+          refId: requestId,
+          meta: { categoryName: request.category.name },
+        },
+      });
+
+      // Add category to franchise
+      const currentCats = (request.franchise.registeredCategories as string[]) ?? [];
+      await tx.franchise.update({
+        where: { id: request.franchiseId },
+        data: { registeredCategories: [...currentCats, request.categoryId] },
+      });
+
+      // Mark request approved
+      await tx.franchiseCategoryRequest.update({
+        where: { id: requestId },
+        data: { status: "APPROVED", approvedBy: userId, approvedAt: new Date() },
+      });
+    });
+
+    await logAudit(userId, "category_request.approved", "FranchiseCategoryRequest", requestId, {
+      franchiseId: request.franchiseId,
+      categoryName: request.category.name,
+      feePaise: request.feePaise,
+    });
+
+    await emit("category.approved", {
+      franchiseId: request.franchiseId,
+      categoryName: request.category.name,
+      ownerEmail: request.franchise.ownerEmail,
+    });
+  } catch (e) {
+    if (e instanceof UnauthorizedError) throw e;
+    const msg = e instanceof Error ? e.message : "Approval fail hua.";
+    redirect(`/admin/category-requests?error=${encodeURIComponent(msg)}`);
+  }
+  revalidatePath("/admin/category-requests");
+  redirect("/admin/category-requests?ok=approved");
+}
+
+export async function rejectCategoryRequestAction(formData: FormData) {
+  await requireRoles("SUPER_ADMIN", "ADMIN");
+  const requestId = String(formData.get("requestId") ?? "");
+  if (!requestId) throw new Error("Request ID missing.");
+
+  await db.franchiseCategoryRequest.update({
+    where: { id: requestId },
+    data: { status: "REJECTED" },
+  });
+
+  revalidatePath("/admin/category-request");
+  revalidatePath("/admin/category-requests");
 }

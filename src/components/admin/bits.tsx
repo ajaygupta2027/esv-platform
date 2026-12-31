@@ -89,3 +89,12 @@ export function Pager({
     </div>
   );
 }
+
+
+export function TestBadge() {
+  return (
+    <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+      TEST
+    </span>
+  );
+}

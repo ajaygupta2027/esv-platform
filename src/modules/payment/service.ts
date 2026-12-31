@@ -3,9 +3,12 @@ import { provider } from "./razorpay";
 import { settlePaymentCredit } from "@/modules/wallet/service";
 import { emit } from "@/modules/notification/service";
 import { sendMail } from "@/lib/infra/mail";
+import { logTestAction, shouldSkipRealPayment } from "@/lib/infra/test-node";
 
 export const RECHARGE_MIN_PAISE = 500 * 100; // ₹500
 export const RECHARGE_MAX_PAISE = 200000 * 100; // ₹2,00,000
+import Razorpay from "razorpay";
+import { env } from "@/lib/env";
 
 export async function createRecharge(walletId: string, amountPaise: number) {
   if (
@@ -170,4 +173,29 @@ async function afterCredit(
      <p>Payment reference: ${rzpPaymentId}<br/>Current balance: <b>₹${formattedBalance}</b></p>
      <p style="color:#666;font-size:12px">This is a wallet credit receipt; GST tax invoices are enabled in Phase 6.</p>`
   );
+}
+
+const razorpay = new Razorpay({
+  key_id: env.RAZORPAY_KEY_ID,
+  key_secret: env.RAZORPAY_KEY_SECRET,
+});
+
+export async function createRazorpayOrder(amountPaise: number, currency: string, receipt: string) {
+  const skipReal = await shouldSkipRealPayment();
+  
+  if (skipReal) {
+    logTestAction("RAZORPAY_ORDER_SKIPPED", { amountPaise, receipt });
+    // Return fake order for UI flow
+    return {
+      id: `order_test_${Date.now()}`,
+      amount: amountPaise,
+      currency,
+      receipt,
+      status: "created",
+      isTest: true,
+    };
+  }
+
+  // Real Razorpay call
+  return razorpay.orders.create({ amount: amountPaise, currency, receipt });
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CheckCircle2, XCircle, Clock, ArrowLeft, AlertTriangle, CalendarX } from "lucide-react";
 import { db } from "@/lib/infra/db";
-import { Banner } from "@/components/admin/bits";
+import { Banner, TestBadge } from "@/components/admin/bits";
 import { ConfirmForm } from "@/components/admin/confirm-form";
 import { approveRenewalAction, rejectRenewalAction, createManualRenewalAction } from "@/modules/renewal/admin.actions";
 
@@ -9,26 +9,26 @@ type Props = { searchParams: Promise<{ ok?: string; error?: string; tab?: string
 
 export default async function AdminRenewalsPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const tab = sp.tab ?? "due"; // due | pending | paid | history
+  const tab = sp.tab ?? "due";
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  // Tab 1: Due Franchises (jinke renewalDueAt aa gaya ya aane wala hai)
+  // ✅ Exclude test accounts
   const dueFranchises = await db.franchise.findMany({
     where: {
       status: "APPROVED",
+      isTestAccount: false,
       renewalDueAt: { not: null },
     },
     select: {
       id: true, code: true, instituteName: true, ownerEmail: true, ownerPhone: true,
-      renewalStatus: true, renewalDueAt: true, affiliationValidTo: true,
+      renewalStatus: true, renewalDueAt: true, affiliationValidTo: true, isTestAccount: true,
       _count: { select: { certificates: true, students: true } },
     },
     orderBy: { renewalDueAt: "asc" },
   });
 
-  // Calculate real-time status for each
   const dueList = dueFranchises.map((f) => {
     const dueAt = f.renewalDueAt ?? f.affiliationValidTo;
     const days = dueAt ? Math.ceil((dueAt.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) : null;
@@ -41,29 +41,26 @@ export default async function AdminRenewalsPage({ searchParams }: Props) {
     return { ...f, daysRemaining: days, effectiveStatus: status };
   }).filter((f) => f.effectiveStatus !== "CURRENT" || (f.daysRemaining !== null && f.daysRemaining <= 90));
 
-  // Tab 2: Pending Invoices
   const pendingInvoices = tab === "pending"
     ? await db.renewalInvoice.findMany({
-        where: { status: "PENDING" },
-        include: { franchise: { select: { id: true, code: true, instituteName: true, ownerEmail: true } } },
+        where: { status: "PENDING", franchise: { isTestAccount: false } },
+        include: { franchise: { select: { id: true, code: true, instituteName: true, ownerEmail: true, isTestAccount: true } } },
         orderBy: { createdAt: "desc" },
       })
     : [];
 
-  // Tab 3: Paid
   const paidInvoices = tab === "paid"
     ? await db.renewalInvoice.findMany({
-        where: { status: "PAID" },
+        where: { status: "PAID", franchise: { isTestAccount: false } },
         include: { franchise: { select: { id: true, code: true, instituteName: true } } },
         orderBy: { createdAt: "desc" },
         take: 50,
       })
     : [];
 
-  // Tab 4: History (expired/cancelled)
   const historyInvoices = tab === "history"
     ? await db.renewalInvoice.findMany({
-        where: { status: { in: ["EXPIRED", "CANCELLED"] } },
+        where: { status: { in: ["EXPIRED", "CANCELLED"] }, franchise: { isTestAccount: false } },
         include: { franchise: { select: { id: true, code: true, instituteName: true } } },
         orderBy: { createdAt: "desc" },
         take: 50,
@@ -72,9 +69,9 @@ export default async function AdminRenewalsPage({ searchParams }: Props) {
 
   const counts = {
     due: dueList.length,
-    pending: await db.renewalInvoice.count({ where: { status: "PENDING" } }),
-    paid: await db.renewalInvoice.count({ where: { status: "PAID" } }),
-    history: await db.renewalInvoice.count({ where: { status: { in: ["EXPIRED", "CANCELLED"] } } }),
+    pending: await db.renewalInvoice.count({ where: { status: "PENDING", franchise: { isTestAccount: false } } }),
+    paid: await db.renewalInvoice.count({ where: { status: "PAID", franchise: { isTestAccount: false } } }),
+    history: await db.renewalInvoice.count({ where: { status: { in: ["EXPIRED", "CANCELLED"] }, franchise: { isTestAccount: false } } }),
   };
 
   const tabs = [
@@ -135,6 +132,7 @@ export default async function AdminRenewalsPage({ searchParams }: Props) {
                   <div>
                     <div className="flex items-center gap-2">
                       <h3 className="font-bold text-slate-900 dark:text-white">{f.instituteName}</h3>
+                      {f.isTestAccount && <TestBadge />}
                       <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                         f.effectiveStatus === "LAPSED" ? "bg-rose-600 text-white" :
                         f.effectiveStatus === "GRACE" ? "bg-orange-600 text-white" :
@@ -180,7 +178,10 @@ export default async function AdminRenewalsPage({ searchParams }: Props) {
               <div key={inv.id} className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 dark:border-amber-500/30 dark:bg-amber-950/20">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <p className="font-semibold text-slate-900 dark:text-white">{inv.franchise.instituteName}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-slate-900 dark:text-white">{inv.franchise.instituteName}</p>
+                      {inv.franchise.isTestAccount && <TestBadge />}
+                    </div>
                     <p className="font-mono text-xs text-slate-500">{inv.franchise.code} · {inv.franchise.ownerEmail}</p>
                     <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
                       <div><span className="text-slate-500">Amount:</span> <span className="font-mono font-bold">₹{(inv.amountPaise / 100).toFixed(2)}</span></div>

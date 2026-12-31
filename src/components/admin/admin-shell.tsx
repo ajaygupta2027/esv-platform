@@ -23,6 +23,7 @@ import {
   Bell,
   BookAIcon,
   Wallet2Icon,
+  Inbox,
 } from "lucide-react";
 import { signOutAction } from "@/modules/auth/actions";
 import { ThemeToggle } from "./theme-provider";
@@ -51,6 +52,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     label: "Catalog & Trust",
     items: [
       { href: "/admin/categories", label: "Categories", icon: BookAIcon },
+      { href: "/admin/category-requests", label: "Category Requests", icon: Inbox },
       { href: "/admin/courses", label: "Courses", icon: BookOpen },
       { href: "/admin/accreditations", label: "Accreditations", icon: Award },
       { href: "/admin/pricing", label: "Pricing", icon: IndianRupee },
@@ -72,6 +74,7 @@ type Props = {
   userEmail?: string | null;
   userRole?: string | null;
   unreadNotifications?: number;
+  pendingCategoryRequests?: number;
   children: React.ReactNode;
 };
 
@@ -80,6 +83,7 @@ export function AdminShell({
   userEmail,
   userRole,
   unreadNotifications = 0,
+  pendingCategoryRequests = 0,
   children,
 }: Props) {
   const pathname = usePathname();
@@ -182,6 +186,11 @@ export function AdminShell({
                         {!collapsed && (
                           <>
                             <span className="flex-1 truncate">{label}</span>
+                            {href === "/admin/category-requests" && pendingCategoryRequests > 0 && (
+                              <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                                {pendingCategoryRequests}
+                              </span>
+                            )}
                             {active && (
                               <ChevronRight className="h-3.5 w-3.5 text-amber-300/80" />
                             )}

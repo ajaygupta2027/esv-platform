@@ -18,6 +18,7 @@ import {
   Settings,
   Wallet2Icon,
   IndianRupeeIcon,
+  Plus,
 } from "lucide-react";
 import { signOutAction } from "@/modules/auth/actions";
 import { ThemeToggle } from "@/components/admin/theme-provider";
@@ -27,10 +28,10 @@ const NAV_ITEMS = [
   { href: "/partner/wallet", label: "Wallet & Recharge", icon: Wallet },
   { href: "/partner/students", label: "Students", icon: Users },
   { href: "/partner/certificates", label: "Certificates", icon: Award },
-  { href: "/partner/wallet/intimate", label: "Intimate Payment", icon: Wallet2Icon},
-  { href: "/partner/renewal", label: "Renewal", icon: IndianRupeeIcon},
+  { href: "/partner/renewal", label: "Renewal", icon: IndianRupeeIcon },
   { href: "/partner/notifications", label: "Notifications", icon: Bell },
-  { href: "/partner/settings", label: "Settings", icon: Settings},
+  { href: "/partner/settings/add-category", label: "Add Category", icon: Plus },
+  { href: "/partner/settings", label: "Settings", icon: Settings },
 ] as const;
 
 type Props = {

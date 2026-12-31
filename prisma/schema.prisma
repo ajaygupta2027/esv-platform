@@ -81,6 +81,7 @@ model User {
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  isTestAccount Boolean @default(false)
 }
 
 model Franchise {
@@ -105,6 +106,7 @@ model Franchise {
   certificates       Certificate[]       @relation("FranchiseCerts")
   paymentIntimations PaymentIntimation[]
   renewalInvoices    RenewalInvoice[]
+  categoryRequests   FranchiseCategoryRequest[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
   applicationNo      String?             @unique
@@ -112,6 +114,9 @@ model Franchise {
   renewalStatus      String              @default("CURRENT") // CURRENT | DUE | GRACE | LAPSED
   affiliationValidFrom DateTime?
   affiliationValidTo   DateTime?
+  registeredCategories Json @default("[]")  // ["cat_id_1", "cat_id_2"]
+  isTestAccount Boolean @default(false)
+
 
   @@index([status])
 }
@@ -174,6 +179,7 @@ model Category {
   createdAt   DateTime @default(now())
   subCategories SubCategory[]
   courses     Course[]
+  franchiseRequests FranchiseCategoryRequest[]
 }
 
 model SubCategory {
@@ -242,6 +248,7 @@ model Student {
   user          User?
   enrollments   Enrollment[]
   createdAt     DateTime     @default(now())
+  isTestAccount Boolean @default(false)
 
   @@index([franchiseId])
 }
@@ -456,6 +463,23 @@ model RenewalInvoice {
   approvedAt    DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
+  @@index([franchiseId, status])
+}
+
+model FranchiseCategoryRequest {
+  id          String   @id @default(cuid())
+  franchiseId String
+  franchise   Franchise @relation(fields: [franchiseId], references: [id])
+  categoryId  String
+  category    Category  @relation(fields: [categoryId], references: [id])
+  feePaise    Int
+  status      String   // PENDING | APPROVED | REJECTED
+  requestedBy String
+  approvedBy  String?
+  approvedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@index([franchiseId, status])
 }
