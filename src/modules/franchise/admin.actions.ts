@@ -250,3 +250,147 @@ export async function setFranchiseFrozenAction(formData: FormData) {
   revalidatePath("/partner");
   redirect(`/admin/franchises/${id}?ok=${freeze ? "suspended" : "reactivated"}`);
 }
+
+
+export async function updateFranchiseAction(formData: FormData) {
+  const id = String(formData.get("id"));
+  try {
+    const { userId } = await requireRoles("SUPER_ADMIN", "ADMIN");
+    const instituteName = String(formData.get("instituteName") ?? "").trim();
+    const ownerName = String(formData.get("ownerName") ?? "").trim();
+    const ownerEmail = String(formData.get("ownerEmail") ?? "").trim().toLowerCase();
+    const ownerPhone = String(formData.get("ownerPhone") ?? "").trim();
+    const address = String(formData.get("address") ?? "").trim();
+    const city = String(formData.get("city") ?? "").trim();
+    const state = String(formData.get("state") ?? "").trim();
+
+    if (instituteName.length < 3) throw new Error("Institute name kam se kam 3 characters ka hona chahiye.");
+    if (ownerName.length < 3) throw new Error("Owner name kam se kam 3 characters ka hona chahiye.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ownerEmail)) throw new Error("Valid email bharein.");
+    if (!/^[6-9]\d{9}$/.test(ownerPhone)) throw new Error("10-digit mobile number bharein.");
+    if (address.length < 10) throw new Error("Address kam se kam 10 characters ka hona chahiye.");
+    if (city.length < 2 || state.length < 2) throw new Error("City aur state bharein.");
+
+    // Email uniqueness check (exclude current franchise's primary user)
+    const existingUser = await db.user.findFirst({
+      where: { email: ownerEmail, franchiseId: { not: id } },
+      select: { id: true },
+    });
+    if (existingUser) throw new Error("Ye email kisi dusre centre se linked hai.");
+
+    const fr = await db.franchise.findUnique({ where: { id } });
+    if (!fr) throw new Error("Franchise nahi mila.");
+
+    await db.$transaction(async (tx) => {
+      await tx.franchise.update({
+        where: { id },
+        data: { instituteName, ownerName, ownerEmail, ownerPhone, address, city, state },
+      });
+      // Primary owner user ka email bhi sync karo
+      const ownerUser = await tx.user.findFirst({
+        where: { franchiseId: id, email: fr.ownerEmail.toLowerCase() },
+        select: { id: true },
+      });
+      if (ownerUser) {
+        await tx.user.update({
+          where: { id: ownerUser.id },
+          data: { email: ownerEmail, name: ownerName, phone: ownerPhone },
+        });
+      }
+    });
+
+    await logAudit(userId, "franchise.updated", "Franchise", id, {
+      instituteName, ownerEmail,
+    });
+    await emit("franchise.updated", { franchiseId: id, instituteName });
+  } catch (e) {
+    if (e instanceof UnauthorizedError) throw e;
+    const msg = e instanceof Error ? e.message : "Update fail hua.";
+    redirect(`/admin/franchises/${id}/edit?error=${encodeURIComponent(msg)}`);
+  }
+  revalidatePath("/admin/franchises");
+  revalidatePath(`/admin/franchises/${id}`);
+  redirect(`/admin/franchises/${id}/edit?ok=saved`);
+}
+
+export async function addFranchiseUserAction(formData: FormData) {
+  const franchiseId = String(formData.get("franchiseId"));
+  try {
+    const { userId } = await requireRoles("SUPER_ADMIN", "ADMIN");
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
+    const name = String(formData.get("name") ?? "").trim();
+    const phone = String(formData.get("phone") ?? "").trim();
+    const role = String(formData.get("role") ?? "FRANCHISE");
+
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Valid email bharein.");
+    if (name.length < 3) throw new Error("Naam kam se kam 3 characters ka hona chahiye.");
+    if (phone && !/^[6-9]\d{9}$/.test(phone)) throw new Error("Mobile number galat hai.");
+    if (!["FRANCHISE", "FRANCHISE_ADMIN"].includes(role)) throw new Error("Role galat hai.");
+
+    const existing = await db.user.findUnique({ where: { email } });
+    if (existing) throw new Error("Ye email pehle se registered hai.");
+
+    const fr = await db.franchise.findUnique({ where: { id: franchiseId } });
+    if (!fr) throw new Error("Franchise nahi mila.");
+
+    const tempPassword = randomBytes(9).toString("base64url");
+    const passwordHash = await bcrypt.hash(tempPassword, 12);
+
+    await db.user.create({
+      data: {
+        role: role as any,
+        name,
+        email,
+        phone: phone || null,
+        franchiseId,
+        passwordHash,
+        isActive: true,
+      },
+    });
+
+    await logAudit(userId, "franchise.user_added", "Franchise", franchiseId, { email, role });
+
+    await sendMail(
+      email,
+      `EduSkillVision: Aapka centre account ban gaya — ${fr.instituteName}`,
+      `<p>Namaste ${name},</p>
+       <p>Aapko <b>${fr.instituteName}</b> (${fr.code}) ke liye portal access mila hai.</p>
+       <p>Role: ${role}<br/>Login: https://eduskillvision.com/login<br/>Email: ${email}<br/>Temporary password: <b>${tempPassword}</b></p>
+       <p>Pehle login par password badal lein.</p>`,
+    );
+  } catch (e) {
+    if (e instanceof UnauthorizedError) throw e;
+    const msg = e instanceof Error ? e.message : "User add nahi hua.";
+    redirect(`/admin/franchises/${franchiseId}/users?error=${encodeURIComponent(msg)}`);
+  }
+  revalidatePath(`/admin/franchises/${franchiseId}/users`);
+  redirect(`/admin/franchises/${franchiseId}/users?ok=user-added`);
+}
+
+export async function removeFranchiseUserAction(formData: FormData) {
+  const franchiseId = String(formData.get("franchiseId"));
+  const targetUserId = String(formData.get("targetUserId"));
+  try {
+    const { userId } = await requireRoles("SUPER_ADMIN", "ADMIN");
+
+    const fr = await db.franchise.findUnique({ where: { id: franchiseId } });
+    if (!fr) throw new Error("Franchise nahi mila.");
+
+    const target = await db.user.findUnique({ where: { id: targetUserId } });
+    if (!target || target.franchiseId !== franchiseId) throw new Error("User is franchise se linked nahi hai.");
+
+    // Primary owner ko remove nahi kar sakte
+    if (target.email?.toLowerCase() === fr.ownerEmail.toLowerCase()) {
+      throw new Error("Primary owner ko remove nahi kar sakte. Pehle ownership transfer karein.");
+    }
+
+    await db.user.update({ where: { id: targetUserId }, data: { isActive: false } });
+    await logAudit(userId, "franchise.user_removed", "Franchise", franchiseId, { email: target.email });
+  } catch (e) {
+    if (e instanceof UnauthorizedError) throw e;
+    const msg = e instanceof Error ? e.message : "User remove nahi hua.";
+    redirect(`/admin/franchises/${franchiseId}/users?error=${encodeURIComponent(msg)}`);
+  }
+  revalidatePath(`/admin/franchises/${franchiseId}/users`);
+  redirect(`/admin/franchises/${franchiseId}/users?ok=user-removed`);
+}

@@ -6,6 +6,8 @@ import {
   BookOpen,
   Award,
   Wallet,
+  Users,
+  TrendingUp,
   ArrowUpRight,
   Plus,
   Settings,
@@ -14,29 +16,51 @@ import { db } from "@/lib/infra/db";
 import { StatusBadge } from "@/components/admin/bits";
 
 export default async function AdminDashboard() {
-  const [pending, approved, suspended, courses, badges, walletAgg, recent] =
-    await Promise.all([
-      db.franchise.count({
-        where: { status: { in: ["SUBMITTED", "UNDER_REVIEW"] } },
-      }),
-      db.franchise.count({ where: { status: "APPROVED" } }),
-      db.franchise.count({ where: { status: "SUSPENDED" } }),
-      db.course.count({ where: { active: true } }),
-      db.accreditation.count({ where: { showOnCert: true } }),
-      db.wallet.aggregate({ _sum: { balancePaise: true } }),
-      db.franchise.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 6,
-        select: {
-          id: true,
-          applicationNo: true,
-          instituteName: true,
-          city: true,
-          status: true,
-          createdAt: true,
-        },
-      }),
-    ]);
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+  const [
+    pending,
+    approved,
+    suspended,
+    courses,
+    badges,
+    walletAgg,
+    recent,
+    totalStudents,
+    totalCerts,
+    recentCerts,
+    revenue30d,
+  ] = await Promise.all([
+    db.franchise.count({
+      where: { status: { in: ["SUBMITTED", "UNDER_REVIEW"] } },
+    }),
+    db.franchise.count({ where: { status: "APPROVED" } }),
+    db.franchise.count({ where: { status: "SUSPENDED" } }),
+    db.course.count({ where: { active: true } }),
+    db.accreditation.count({ where: { showOnCert: true } }),
+    db.wallet.aggregate({ _sum: { balancePaise: true } }),
+    db.franchise.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: {
+        id: true,
+        applicationNo: true,
+        instituteName: true,
+        city: true,
+        status: true,
+        createdAt: true,
+      },
+    }),
+    db.student.count(),
+    db.certificate.count({ where: { kind: "STUDENT" } }),
+    db.certificate.count({
+      where: { kind: "STUDENT", issuedAt: { gte: thirtyDaysAgo } },
+    }),
+    db.walletTransaction.aggregate({
+      where: { type: "CREDIT", createdAt: { gte: thirtyDaysAgo } },
+      _sum: { amountPaise: true },
+    }),
+  ]);
 
   const cards = [
     {
@@ -61,25 +85,41 @@ export default async function AdminDashboard() {
       accent: "from-rose-500 to-red-600",
     },
     {
-      label: "Active Courses",
-      value: courses,
-      href: "/admin/courses",
-      icon: BookOpen,
-      accent: "from-violet-500 to-purple-600",
+      label: "Total Students",
+      value: totalStudents,
+      href: "/admin/reports",
+      icon: Users,
+      accent: "from-purple-500 to-fuchsia-600",
     },
     {
-      label: "Cert Badges",
-      value: badges,
-      href: "/admin/accreditations",
+      label: "Certs (30d)",
+      value: recentCerts,
+      sublabel: `${totalCerts.toLocaleString("en-IN")} total issued`,
+      href: "/admin/reports",
       icon: Award,
       accent: "from-amber-400 to-orange-500",
+    },
+    {
+      label: "Revenue (30d)",
+      value: `₹${((revenue30d._sum.amountPaise ?? 0) / 100).toLocaleString("en-IN")}`,
+      href: "/admin/reports",
+      icon: TrendingUp,
+      accent: "from-sky-500 to-cyan-600",
     },
     {
       label: "Total Wallet Float",
       value: `₹${((walletAgg._sum.balancePaise ?? 0) / 100).toLocaleString("en-IN")}`,
       href: "/admin/franchises",
       icon: Wallet,
-      accent: "from-cyan-500 to-blue-600",
+      accent: "from-slate-700 to-slate-900",
+    },
+    {
+      label: "Active Courses",
+      value: courses,
+      sublabel: `${badges} cert badges active`,
+      href: "/admin/courses",
+      icon: BookOpen,
+      accent: "from-violet-500 to-purple-600",
     },
   ];
 
@@ -98,7 +138,7 @@ export default async function AdminDashboard() {
               EduSkillVision Admin Panel
             </h1>
             <p className="mt-1 text-sm text-slate-300">
-              Applications review, franchise wallets, courses, accreditations aur
+              Applications review, franchise wallets, courses, certificates aur
               pricing ek hi jagah se manage karein.
             </p>
           </div>
@@ -120,8 +160,8 @@ export default async function AdminDashboard() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map(({ label, value, href, icon: Icon, accent }) => (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {cards.map(({ label, value, sublabel, href, icon: Icon, accent }) => (
           <Link
             key={label}
             href={href}
@@ -135,6 +175,11 @@ export default async function AdminDashboard() {
                 <p className="mt-2 font-display text-3xl font-bold text-slate-900 dark:text-white">
                   {value}
                 </p>
+                {sublabel && (
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    {sublabel}
+                  </p>
+                )}
               </div>
               <div
                 className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${accent} text-white shadow-md`}

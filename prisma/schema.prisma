@@ -84,8 +84,8 @@ model User {
 }
 
 model Franchise {
-  id                String          @id @default(cuid())
-  code              String?         @unique
+  id                String              @id @default(cuid())
+  code              String?             @unique
   instituteName     String
   ownerName         String
   ownerEmail        String
@@ -93,22 +93,24 @@ model Franchise {
   address           String
   city              String
   state             String
-  status            FranchiseStatus @default(SUBMITTED)
+  status            FranchiseStatus     @default(SUBMITTED)
   reviewNote        String?
-  docs              Json            @default("[]")
+  docs              Json                @default("[]")
   wallet            Wallet?
-  affiliationCertId String?         @unique
-  affiliationCert   Certificate?    @relation("AffiliationCert", fields: [affiliationCertId], references: [id])
+  affiliationCertId String?             @unique
+  affiliationCert   Certificate?        @relation("AffiliationCert", fields: [affiliationCertId], references: [id])
   users             User[]
   students          Student[]
   enrollments       Enrollment[]
-  certificates      Certificate[]   @relation("FranchiseCerts")
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
-  applicationNo     String?         @unique
+  certificates      Certificate[]       @relation("FranchiseCerts")
+  paymentIntimations PaymentIntimation[]
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  applicationNo     String?             @unique
 
   @@index([status])
 }
+
 
 model Wallet {
   id           String              @id @default(cuid())
@@ -353,4 +355,24 @@ model PasswordResetToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+model PaymentIntimation {
+  id            String   @id @default(cuid())
+  franchiseId   String
+  franchise     Franchise @relation(fields: [franchiseId], references: [id])
+  amountPaise   Int
+  method        String   // UPI | NEFT | IMPS | CASH
+  utr           String
+  paidOn        DateTime?
+  screenshotKey String?
+  status        String   // PENDING | APPROVED | REJECTED
+  adminNote     String?
+  approvedBy    String?
+  approvedAt    DateTime?
+  paymentId     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([franchiseId, status])
 }

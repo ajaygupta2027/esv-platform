@@ -3,6 +3,7 @@ import { db } from "@/lib/infra/db";
 import { getWalletSummary } from "@/modules/wallet/service";
 import { getPriceConfig } from "@/modules/settings/service";
 import { RechargePanel } from "@/components/partner/recharge-panel";
+import Link from "next/link";
 
 export default async function PartnerWalletPage() {
   const session = await auth();
@@ -67,6 +68,12 @@ export default async function PartnerWalletPage() {
         </p>
       </div>
 
+      <div className="flex justify-end">
+        <Link href="/partner/wallet/intimate" className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:brightness-110">
+          + Intimate Offline Payment
+        </Link>
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-[1fr_1.35fr]">
         <RechargePanel contact={user?.phone ?? ""} email={user?.email ?? ""} />
 
@@ -98,10 +105,10 @@ export default async function PartnerWalletPage() {
                     </td>
                     <td
                       className={`px-4 py-3 text-xs font-semibold ${t.type === "CREDIT"
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : t.type === "REVERSAL"
-                            ? "text-amber-600 dark:text-amber-400"
-                            : "text-slate-900 dark:text-white"
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : t.type === "REVERSAL"
+                          ? "text-amber-600 dark:text-amber-400"
+                          : "text-slate-900 dark:text-white"
                         }`}
                     >
                       {t.type}

@@ -13,9 +13,9 @@ export default async function PartnerStudents({ searchParams }: Props) {
   const session = await auth();
   const me = session?.user?.id
     ? await db.user.findUnique({
-        where: { id: session.user.id },
-        select: { franchiseId: true },
-      })
+      where: { id: session.user.id },
+      select: { franchiseId: true },
+    })
     : null;
   const students = me?.franchiseId
     ? await listStudents(me.franchiseId)
@@ -56,6 +56,7 @@ export default async function PartnerStudents({ searchParams }: Props) {
                 <th className="px-6 py-3.5">Name</th>
                 <th className="px-6 py-3.5">Mobile</th>
                 <th className="px-6 py-3.5">Enrollments</th>
+                <th className="px-6 py-3.5">Actions</th>
                 <th className="px-6 py-3.5 text-right">Added</th>
               </tr>
             </thead>
@@ -79,9 +80,13 @@ export default async function PartnerStudents({ searchParams }: Props) {
                   <td className="px-6 py-3.5 font-mono text-xs text-slate-700 dark:text-slate-300">
                     {s._count.enrollments}
                   </td>
+                  <td className="px-4 py-2">
+                    <Link className="text-xs underline text-indigo-600 dark:text-amber-400" href={`/partner/students/${s.id}/edit`}>edit</Link>
+                  </td>
                   <td className="px-6 py-3.5 text-right font-mono text-xs text-slate-500 dark:text-slate-400">
                     {new Date(s.createdAt).toLocaleDateString("en-IN")}
                   </td>
+                  
                 </tr>
               ))}
               {students.length === 0 && (

@@ -163,7 +163,15 @@ export default async function FranchiseDetail({ params, searchParams }: Props) {
               </div>
             </div>
           )}
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href={`/admin/franchises/${fr.id}/edit`} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500">Edit Details</Link>
+            <Link href={`/admin/franchises/${fr.id}/users`} className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-500">Manage Users</Link>
+            <Link href={`/admin/franchises/${fr.id}/intimations`} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">Payment Intimations</Link>
+          </div>
         </section>
+
+
 
         {/* Control + Manual credit */}
         <section className="space-y-4">
